@@ -1,0 +1,26 @@
+[package]
+name = "hyzmat-core"
+description = "Shared HTTP core of the Hyzmat SDKs. Use hyzmat-sms, hyzmat-map or hyzmat-ota."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://docs.hyzmat.biz"
+readme = "README.md"
+keywords = ["hyzmat", "sdk", "api-client"]
+categories = ["api-bindings", "asynchronous", "web-programming::http-client"]
+include = ["src/**", "README.md", "LICENSE", "Cargo.toml"]
+
+[dependencies]
+hmac.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["time"] }
+
+[dev-dependencies]
+hyzmat-test-support.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }

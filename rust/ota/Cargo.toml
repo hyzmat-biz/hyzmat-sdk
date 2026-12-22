@@ -1,0 +1,24 @@
+[package]
+name = "hyzmat-ota"
+description = "Official Hyzmat OTA SDK: publish over-the-air updates, register builds and send push"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://docs.hyzmat.biz/ota"
+readme = "README.md"
+keywords = ["hyzmat", "ota", "updates", "push", "sdk"]
+categories = ["api-bindings", "asynchronous", "web-programming::http-client"]
+# Tests stay in the repository: they read ../../spec, which a published crate does not have.
+include = ["src/**", "examples/**", "README.md", "LICENSE", "Cargo.toml"]
+
+[dependencies]
+hyzmat-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+
+[dev-dependencies]
+hyzmat-test-support.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

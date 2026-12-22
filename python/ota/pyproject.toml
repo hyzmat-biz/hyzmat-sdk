@@ -1,0 +1,28 @@
+[project]
+name = "hyzmat-ota"
+version = "1.0.0"
+description = "Official Python SDK for Hyzmat OTA: publish Expo over-the-air updates and send push notifications."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Hyzmat" }]
+keywords = ["hyzmat", "ota", "expo", "push-notifications"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Typing :: Typed",
+]
+dependencies = ["hyzmat-core>=1.0.0,<2", "httpx>=0.27,<1", "typing-extensions>=4.7"]
+
+[project.urls]
+Homepage = "https://docs.hyzmat.biz/ota"
+Documentation = "https://docs.hyzmat.biz/ota"
+Repository = "https://github.com/hyzmat-biz/hyzmat-sdk"
+Issues = "https://github.com/hyzmat-biz/hyzmat-sdk/issues"
+
+[build-system]
+requires = ["uv_build>=0.11,<0.15"]
+build-backend = "uv_build"

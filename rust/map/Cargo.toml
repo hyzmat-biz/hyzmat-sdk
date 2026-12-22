@@ -1,0 +1,24 @@
+[package]
+name = "hyzmat-map"
+description = "Official Hyzmat Map SDK: geocoding, routing, live tracking and geofences for Turkmenistan"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://docs.hyzmat.biz/map"
+readme = "README.md"
+keywords = ["hyzmat", "maps", "geocoding", "routing", "turkmenistan"]
+categories = ["api-bindings", "asynchronous", "web-programming::http-client"]
+# Tests stay in the repository: they read ../../spec, which a published crate does not have.
+include = ["src/**", "examples/**", "README.md", "LICENSE", "Cargo.toml"]
+
+[dependencies]
+hyzmat-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+
+[dev-dependencies]
+hyzmat-test-support.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

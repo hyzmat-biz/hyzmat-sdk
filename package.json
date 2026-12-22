@@ -1,0 +1,22 @@
+{
+    "name": "hyzmat-sdk",
+    "private": true,
+    "type": "module",
+    "workspaces": ["js/*"],
+    "scripts": {
+        "generate": "bash scripts/generate-types.sh",
+        "build": "bun run --filter './js/*' build",
+        "typecheck": "tsc --noEmit",
+        "test": "vitest run --maxWorkers=3",
+        "check": "bun run typecheck && bun run test && bun run build"
+    },
+    "devDependencies": {
+        "@arethetypeswrong/cli": "^0.18.6",
+        "@types/node": "^26.6.12",
+        "openapi-typescript": "^7.13.0",
+        "publint": "^0.3.25",
+        "tsdown": "0.23.11",
+        "typescript": "6.0.3",
+        "vitest": "5.1.2"
+    }
+}

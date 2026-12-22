@@ -1,0 +1,80 @@
+{
+  "header_names": {
+    "timestamp": "X-Hyzmat-Timestamp",
+    "signature": "X-Hyzmat-Signature"
+  },
+  "vectors": [
+    {
+      "name": "valid",
+      "secret": "whsec_test",
+      "timestamp": "1766400000",
+      "body": "{\"event\":\"message.received\",\"created_at\":\"2025-12-22T10:40:00Z\",\"data\":{\"id\":\"msg_1\",\"from\":\"+99361000000\",\"body\":\"Salam\"}}",
+      "signature": "sha256=3b029595c4a88a0b93f30ec3fcc0619f2edd1b4dcd397d9640bb192dac1ec6a3",
+      "now": 1766400010,
+      "valid": true
+    },
+    {
+      "name": "unicode body",
+      "secret": "whsec_test",
+      "timestamp": "1766400000",
+      "body": "{\"event\":\"message.received\",\"data\":{\"body\":\"Hoş geldiňiz 👋\"}}",
+      "signature": "sha256=a2a6a8b0355b20253cac54f8e972c744f5dd9893030b445db8d599b35a8d7062",
+      "now": 1766400010,
+      "valid": true
+    },
+    {
+      "name": "wrong secret",
+      "secret": "whsec_test",
+      "timestamp": "1766400000",
+      "body": "{\"event\":\"message.received\",\"created_at\":\"2025-12-22T10:40:00Z\",\"data\":{\"id\":\"msg_1\",\"from\":\"+99361000000\",\"body\":\"Salam\"}}",
+      "signature": "sha256=d914a1f511b1154f6686402f6e225783b75d60f0e31b5c786a5d566b285e07b4",
+      "now": 1766400010,
+      "valid": false
+    },
+    {
+      "name": "changed body",
+      "secret": "whsec_test",
+      "timestamp": "1766400000",
+      "body": "{\"event\":\"message.received\",\"created_at\":\"2025-12-22T10:40:00Z\",\"data\":{\"id\":\"msg_1\",\"from\":\"+99361000000\",\"body\":\"Hello\"}}",
+      "signature": "sha256=3b029595c4a88a0b93f30ec3fcc0619f2edd1b4dcd397d9640bb192dac1ec6a3",
+      "now": 1766400010,
+      "valid": false
+    },
+    {
+      "name": "too old",
+      "secret": "whsec_test",
+      "timestamp": "1766400000",
+      "body": "{\"event\":\"message.received\",\"created_at\":\"2025-12-22T10:40:00Z\",\"data\":{\"id\":\"msg_1\",\"from\":\"+99361000000\",\"body\":\"Salam\"}}",
+      "signature": "sha256=3b029595c4a88a0b93f30ec3fcc0619f2edd1b4dcd397d9640bb192dac1ec6a3",
+      "now": 1766400301,
+      "valid": false
+    },
+    {
+      "name": "from the future",
+      "secret": "whsec_test",
+      "timestamp": "1766400000",
+      "body": "{\"event\":\"message.received\",\"created_at\":\"2025-12-22T10:40:00Z\",\"data\":{\"id\":\"msg_1\",\"from\":\"+99361000000\",\"body\":\"Salam\"}}",
+      "signature": "sha256=3b029595c4a88a0b93f30ec3fcc0619f2edd1b4dcd397d9640bb192dac1ec6a3",
+      "now": 1766399699,
+      "valid": false
+    },
+    {
+      "name": "short signature",
+      "secret": "whsec_test",
+      "timestamp": "1766400000",
+      "body": "{\"event\":\"message.received\",\"created_at\":\"2025-12-22T10:40:00Z\",\"data\":{\"id\":\"msg_1\",\"from\":\"+99361000000\",\"body\":\"Salam\"}}",
+      "signature": "sha256=abc",
+      "now": 1766400010,
+      "valid": false
+    },
+    {
+      "name": "no prefix",
+      "secret": "whsec_test",
+      "timestamp": "1766400000",
+      "body": "{\"event\":\"message.received\",\"created_at\":\"2025-12-22T10:40:00Z\",\"data\":{\"id\":\"msg_1\",\"from\":\"+99361000000\",\"body\":\"Salam\"}}",
+      "signature": "3b029595c4a88a0b93f30ec3fcc0619f2edd1b4dcd397d9640bb192dac1ec6a3",
+      "now": 1766400010,
+      "valid": false
+    }
+  ]
+}

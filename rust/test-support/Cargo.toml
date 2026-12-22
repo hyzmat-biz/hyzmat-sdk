@@ -1,0 +1,13 @@
+[package]
+name = "hyzmat-test-support"
+description = "A tiny fake server for the tests of the Hyzmat SDKs."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+hmac.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["io-util", "net", "rt"] }

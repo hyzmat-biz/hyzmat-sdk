@@ -1,0 +1,3868 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Hyzmat OTA API",
+    "version": "1.0.0",
+    "summary": "Over-the-air updates, app builds and push for React Native apps.",
+    "description": "Publish routes need an API token from the dashboard: `Authorization: Bearer ota_…`. Routes under `/ota` are public and used by the apps. Every error is `{\"error\", \"code\"}`; a 429 has `Retry-After`."
+  },
+  "servers": [
+    {
+      "url": "https://ota.hyzmat.biz/api"
+    }
+  ],
+  "security": [
+    {
+      "apiToken": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Account",
+      "description": "The token in use."
+    },
+    {
+      "name": "Assets",
+      "description": "Files of updates."
+    },
+    {
+      "name": "Updates",
+      "description": "Publish, promote, roll out, roll back."
+    },
+    {
+      "name": "Signing",
+      "description": "The key that signs updates."
+    },
+    {
+      "name": "Builds",
+      "description": "Store and APK builds, forced updates."
+    },
+    {
+      "name": "Push",
+      "description": "Push notifications."
+    },
+    {
+      "name": "Devices",
+      "description": "What the app on a phone calls."
+    }
+  ],
+  "paths": {
+    "/publish/whoami": {
+      "get": {
+        "operationId": "getTokenInfo",
+        "tags": [
+          "Account"
+        ],
+        "summary": "Show the token",
+        "description": "Returns the name, app and scopes of the token. Never the token itself. Token scope: any.",
+        "responses": {
+          "200": {
+            "description": "The token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenInfo"
+                },
+                "example": {
+                  "name": "ci",
+                  "app": "demo",
+                  "scopes": [
+                    "publish",
+                    "read"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Codes: `token_invalid`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "missing or invalid API token",
+                  "code": "token_invalid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Codes: `token_scope`, `token_app_mismatch`, `account_suspended`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "this token does not have the needed scope",
+                  "code": "token_scope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/publish/{app}/assets/check": {
+      "post": {
+        "operationId": "checkAssets",
+        "tags": [
+          "Assets"
+        ],
+        "summary": "Find files to upload",
+        "description": "Send the hashes of the files of an update; get back the ones the server does not have for your account. Token scope: publish.",
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "description": "The app slug.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "example": "demo"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetCheckRequest"
+              },
+              "example": {
+                "assets": [
+                  {
+                    "hash": "47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWG3hSuFU8",
+                    "size": 1024
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hashes to upload.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetCheckResult"
+                },
+                "example": {
+                  "missing": [
+                    "47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWG3hSuFU8"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Codes: `bad_request`, `invalid_hash`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "the request is not valid",
+                  "code": "bad_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Codes: `token_invalid`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "missing or invalid API token",
+                  "code": "token_invalid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Codes: `token_scope`, `token_app_mismatch`, `account_suspended`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "this token does not have the needed scope",
+                  "code": "token_scope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Codes: `not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "unknown app",
+                  "code": "not_found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/publish/assets/{hash}": {
+      "put": {
+        "operationId": "uploadAsset",
+        "tags": [
+          "Assets"
+        ],
+        "summary": "Upload a file",
+        "description": "The body is the file itself. The hash in the path must be the SHA-256 of the body. Uploading the same file again is safe. Token scope: publish.",
+        "parameters": [
+          {
+            "name": "hash",
+            "in": "path",
+            "description": "SHA-256 of the file, base64url.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$",
+              "description": "SHA-256 of the file, base64url without padding."
+            },
+            "required": true,
+            "example": "47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWG3hSuFU8"
+          },
+          {
+            "name": "ext",
+            "in": "query",
+            "description": "File extension with the dot.",
+            "schema": {
+              "type": "string",
+              "pattern": "^(\\.[A-Za-z0-9]{1,16})?$"
+            },
+            "example": ".png"
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "description": "Content type of the file.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "default": "application/octet-stream"
+            },
+            "example": "image/png"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              },
+              "example": "(file bytes)"
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Your account already has this file."
+          },
+          "201": {
+            "description": "Stored."
+          },
+          "400": {
+            "description": "Codes: `bad_request`, `invalid_hash`, `hash_mismatch`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "the request is not valid",
+                  "code": "bad_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Codes: `token_invalid`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "missing or invalid API token",
+                  "code": "token_invalid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Codes: `token_scope`, `token_app_mismatch`, `account_suspended`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "this token does not have the needed scope",
+                  "code": "token_scope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Codes: `storage_full`, `asset_too_large`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "the storage limit of this account is reached",
+                  "code": "storage_full"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Codes: `too_many_requests`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "too many requests",
+                  "code": "too_many_requests"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          },
+          "507": {
+            "description": "Codes: `disk_full`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "the server is low on disk space; try again later",
+                  "code": "disk_full"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/publish/{app}/updates": {
+      "get": {
+        "operationId": "listUpdates",
+        "tags": [
+          "Updates"
+        ],
+        "summary": "List updates",
+        "description": "The newest updates first. Token scope: read or publish.",
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "description": "The app slug.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "example": "demo"
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "description": "Only this channel.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "production"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many to return.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            },
+            "example": 50
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updates.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UpdateRow"
+                  }
+                },
+                "example": [
+                  {
+                    "id": "0190f3c2-7d1a-7e4b-9c1f-2b6a5d4e3f21",
+                    "groupId": "0190f3c2-7d1a-7e4b-9c1f-000000000001",
+                    "channel": "production",
+                    "platform": "android",
+                    "runtimeVersion": "1.0.0",
+                    "kind": "bundle",
+                    "status": "active",
+                    "rolloutPct": 100,
+                    "critical": false,
+                    "message": "Fix checkout",
+                    "gitCommit": "abc123",
+                    "republishedFrom": null,
+                    "createdBy": "token:ci",
+                    "createdAt": "2026-12-22T10:00:00.000Z"
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "description": "Codes: `bad_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "the request is not valid",
+                  "code": "bad_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Codes: `token_invalid`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "missing or invalid API token",
+                  "code": "token_invalid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Codes: `token_scope`, `token_app_mismatch`, `account_suspended`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "this token does not have the needed scope",
+                  "code": "token_scope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Codes: `not_found`, `channel_unknown`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "unknown app",
+                  "code": "not_found"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "publishUpdate",
+        "tags": [
+          "Updates"
+        ],
+        "summary": "Publish an update",
+        "description": "Makes a new signed update on a channel. Upload every file first. Do not retry this call blindly: each success makes a new update. Token scope: publish.",
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "description": "The app slug.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "example": "demo"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishRequest"
+              },
+              "example": {
+                "channel": "production",
+                "platforms": [
+                  {
+                    "platform": "android",
+                    "runtimeVersion": "1.0.0",
+                    "launchAsset": {
+                      "hash": "47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWG3hSuFU8"
+                    },
+                    "assets": []
+                  }
+                ],
+                "message": "Fix checkout",
+                "rolloutPct": 20
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new updates.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedGroup"
+                },
+                "example": {
+                  "groupId": "0190f3c2-7d1a-7e4b-9c1f-000000000001",
+                  "updates": [
+                    {
+                      "id": "0190f3c2-7d1a-7e4b-9c1f-2b6a5d4e3f21",
+                      "platform": "android",
+                      "runtimeVersion": "1.0.0",
+                      "createdAt": "2026-12-22T10:00:00.000Z"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Codes: `bad_request`, `invalid_runtime_version`, `invalid_platform`, `invalid_hash`, `asset_missing`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "the request is not valid",
+                  "code": "bad_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Codes: `token_invalid`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "missing or invalid API token",
+                  "code": "token_invalid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Codes: `token_scope`, `token_app_mismatch`, `account_suspended`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "this token does not have the needed scope",
+                  "code": "token_scope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Codes: `not_found`, `channel_unknown`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "unknown app",
+                  "code": "not_found"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Codes: `assets_missing`, `app_archived`, `no_signing_key`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetsMissingError"
+                },
+                "example": {
+                  "error": "this app is archived",
+                  "code": "app_archived"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/publish/{app}/promote": {
+      "post": {
+        "operationId": "promoteUpdate",
+        "tags": [
+          "Updates"
+        ],
+        "summary": "Copy an update to another channel",
+        "description": "Publishes the same files again on another channel. Token scope: publish.",
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "description": "The app slug.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "example": "demo"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromoteRequest"
+              },
+              "example": {
+                "groupId": "0190f3c2-7d1a-7e4b-9c1f-000000000001",
+                "toChannel": "production"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new updates.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedGroup"
+                },
+                "example": {
+                  "groupId": "0190f3c2-7d1a-7e4b-9c1f-000000000001",
+                  "updates": [
+                    {
+                      "id": "0190f3c2-7d1a-7e4b-9c1f-2b6a5d4e3f21",
+                      "platform": "android",
+                      "runtimeVersion": "1.0.0",
+                      "createdAt": "2026-12-22T10:00:00.000Z"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Codes: `bad_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "the request is not valid",
+                  "code": "bad_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Codes: `token_invalid`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "missing or invalid API token",
+                  "code": "token_invalid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Codes: `token_scope`, `token_app_mismatch`, `account_suspended`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "this token does not have the needed scope",
+                  "code": "token_scope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Codes: `not_found`, `group_unknown`, `channel_unknown`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "unknown app",
+                  "code": "not_found"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Codes: `no_signing_key`, `app_archived`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "this app is archived",
+                  "code": "app_archived"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/publish/{app}/rollback": {
+      "post": {
+        "operationId": "rollbackUpdate",
+        "tags": [
+          "Updates"
+        ],
+        "summary": "Roll a channel back",
+        "description": "Goes back to an older update, or to the bundle inside the app (`embedded`). Devices on Expo SDK 46 to 48 cannot go back to the embedded bundle. Token scope: publish.",
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "description": "The app slug.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "example": "demo"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RollbackRequest"
+              },
+              "example": {
+                "channel": "production",
+                "embedded": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new updates.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedGroup"
+                },
+                "example": {
+                  "groupId": "0190f3c2-7d1a-7e4b-9c1f-000000000001",
+                  "updates": [
+                    {
+                      "id": "0190f3c2-7d1a-7e4b-9c1f-2b6a5d4e3f21",
+                      "platform": "android",
+                      "runtimeVersion": "1.0.0",
+                      "createdAt": "2026-12-22T10:00:00.000Z"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Codes: `bad_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "the request is not valid",
+                  "code": "bad_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Codes: `token_invalid`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "missing or invalid API token",
+                  "code": "token_invalid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Codes: `token_scope`, `token_app_mismatch`, `account_suspended`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "this token does not have the needed scope",
+                  "code": "token_scope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Codes: `not_found`, `group_unknown`, `channel_unknown`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "unknown app",
+                  "code": "not_found"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Codes: `nothing_to_roll_back`, `no_signing_key`, `app_archived`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "this app is archived",
+                  "code": "app_archived"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/publish/{app}/rollout": {
+      "post": {
+        "operationId": "setRollout",
+        "tags": [
+          "Updates"
+        ],
+        "summary": "Raise the rollout percent",
+        "description": "Gives the update to more devices. The percent can only go up. Token scope: publish.",
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "description": "The app slug.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "example": "demo"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RolloutRequest"
+              },
+              "example": {
+                "groupId": "0190f3c2-7d1a-7e4b-9c1f-000000000001",
+                "pct": 50
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new percent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolloutResult"
+                },
+                "example": {
+                  "groupId": "0190f3c2-7d1a-7e4b-9c1f-000000000001",
+                  "rolloutPct": 50
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Codes: `bad_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "the request is not valid",
+                  "code": "bad_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Codes: `token_invalid`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "missing or invalid API token",
+                  "code": "token_invalid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Codes: `token_scope`, `token_app_mismatch`, `account_suspended`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "this token does not have the needed scope",
+                  "code": "token_scope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Codes: `not_found`, `group_unknown`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "unknown app",
+                  "code": "not_found"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Codes: `update_halted`, `rollout_decrease`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "this app is archived",
+                  "code": "update_halted"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/publish/{app}/halt": {
+      "post": {
+        "operationId": "haltUpdate",
+        "tags": [
+          "Updates"
+        ],
+        "summary": "Stop a bad update",
+        "description": "Stops the update and moves devices back to the one before it. Token scope: publish.",
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "description": "The app slug.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "example": "demo"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HaltRequest"
+              },
+              "example": {
+                "groupId": "0190f3c2-7d1a-7e4b-9c1f-000000000001",
+                "reason": "crash on start"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What was done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HaltResult"
+                },
+                "example": {
+                  "groupId": "0190f3c2-7d1a-7e4b-9c1f-000000000001",
+                  "created": [],
+                  "supersededRollouts": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Codes: `bad_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "the request is not valid",
+                  "code": "bad_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Codes: `token_invalid`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "missing or invalid API token",
+                  "code": "token_invalid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Codes: `token_scope`, `token_app_mismatch`, `account_suspended`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "this token does not have the needed scope",
+                  "code": "token_scope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Codes: `not_found`, `group_unknown`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "unknown app",
+                  "code": "not_found"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Codes: `update_halted`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "this app is archived",
+                  "code": "update_halted"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/publish/{app}/signing": {
+      "put": {
+        "operationId": "setSigningKey",
+        "tags": [
+          "Signing"
+        ],
+        "summary": "Upload the signing key",
+        "description": "Stores the key that signs updates. The private key is encrypted on the server and never returned. Token scope: keys.",
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "description": "The app slug.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "example": "demo"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SigningKeyRequest"
+              },
+              "example": {
+                "privateKeyPem": "-----BEGIN PRIVATE KEY-----\n...",
+                "publicKeyPem": "-----BEGIN PUBLIC KEY-----\n...",
+                "certificatePem": "-----BEGIN CERTIFICATE-----\n...",
+                "keyId": "main"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The stored key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SigningKeyResult"
+                },
+                "example": {
+                  "keyId": "main",
+                  "certificateSha256": "3b1f0c9d5e2a4b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Codes: `invalid_signing_key`, `bad_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "the request is not valid",
+                  "code": "bad_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Codes: `token_invalid`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "missing or invalid API token",
+                  "code": "token_invalid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Codes: `token_scope`, `token_app_mismatch`, `account_suspended`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "this token does not have the needed scope",
+                  "code": "token_scope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Codes: `not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "unknown app",
+                  "code": "not_found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/publish/{app}/builds": {
+      "get": {
+        "operationId": "listBuilds",
+        "tags": [
+          "Builds"
+        ],
+        "summary": "List app builds",
+        "description": "Store and APK builds, and the version policy per platform and store. Token scope: publish or read.",
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "description": "The app slug.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "example": "demo"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Builds and policies.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildsPage"
+                },
+                "example": {
+                  "builds": [
+                    {
+                      "id": 12,
+                      "platform": "android",
+                      "distribution": "play",
+                      "version": "1.4.0",
+                      "buildNumber": 42,
+                      "runtimeVersion": "1.0.0",
+                      "apkHash": null,
+                      "size": null,
+                      "storeUrl": "https://play.google.com/store/apps/details?id=biz.hyzmat.demo",
+                      "url": null,
+                      "notes": {
+                        "en": "Faster start"
+                      },
+                      "createdBy": "token:ci",
+                      "createdAt": "2026-12-22T10:00:00.000Z"
+                    }
+                  ],
+                  "policies": [
+                    {
+                      "platform": "android",
+                      "distribution": "play",
+                      "latest": {
+                        "id": 12,
+                        "platform": "android",
+                        "distribution": "play",
+                        "version": "1.4.0",
+                        "buildNumber": 42,
+                        "runtimeVersion": "1.0.0",
+                        "apkHash": null,
+                        "size": null,
+                        "storeUrl": "https://play.google.com/store/apps/details?id=biz.hyzmat.demo",
+                        "url": null,
+                        "notes": {
+                          "en": "Faster start"
+                        },
+                        "createdBy": "token:ci",
+                        "createdAt": "2026-12-22T10:00:00.000Z"
+                      },
+                      "minBuildNumber": 40,
+                      "qrSvg": null
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Codes: `token_invalid`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "missing or invalid API token",
+                  "code": "token_invalid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Codes: `token_scope`, `token_app_mismatch`, `account_suspended`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "this token does not have the needed scope",
+                  "code": "token_scope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Codes: `not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "unknown app",
+                  "code": "not_found"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "addBuild",
+        "tags": [
+          "Builds"
+        ],
+        "summary": "Register a build",
+        "description": "Tells the server about a new store or APK build. For an APK, upload the file first. Token scope: publish.",
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "description": "The app slug.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "example": "demo"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddBuildRequest"
+              },
+              "example": {
+                "platform": "android",
+                "distribution": "play",
+                "version": "1.4.0",
+                "buildNumber": 42,
+                "runtimeVersion": "1.0.0",
+                "storeUrl": "https://play.google.com/store/apps/details?id=biz.hyzmat.demo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The build.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Build"
+                },
+                "example": {
+                  "id": 12,
+                  "platform": "android",
+                  "distribution": "play",
+                  "version": "1.4.0",
+                  "buildNumber": 42,
+                  "runtimeVersion": "1.0.0",
+                  "apkHash": null,
+                  "size": null,
+                  "storeUrl": "https://play.google.com/store/apps/details?id=biz.hyzmat.demo",
+                  "url": null,
+                  "notes": {
+                    "en": "Faster start"
+                  },
+                  "createdBy": "token:ci",
+                  "createdAt": "2026-12-22T10:00:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Codes: `bad_request`, `invalid_platform`, `invalid_distribution`, `invalid_build`, `apk_missing`, `invalid_store_url`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "the request is not valid",
+                  "code": "bad_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Codes: `token_invalid`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "missing or invalid API token",
+                  "code": "token_invalid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Codes: `token_scope`, `token_app_mismatch`, `account_suspended`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "this token does not have the needed scope",
+                  "code": "token_scope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Codes: `not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "unknown app",
+                  "code": "not_found"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Codes: `app_archived`, `build_exists`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "this app is archived",
+                  "code": "app_archived"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/publish/{app}/version-policy": {
+      "put": {
+        "operationId": "setVersionPolicy",
+        "tags": [
+          "Builds"
+        ],
+        "summary": "Set the latest and minimum build",
+        "description": "Apps older than `minBuildNumber` must update. With `preview` nothing changes and only `affected` is returned. Token scope: publish.",
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "description": "The app slug.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "example": "demo"
+          },
+          {
+            "name": "preview",
+            "in": "query",
+            "description": "Only count the devices.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1",
+                "true"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionPolicyRequest"
+              },
+              "example": {
+                "platform": "android",
+                "distribution": "play",
+                "minBuildNumber": 40
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new policy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionPolicyResult"
+                },
+                "example": {
+                  "platform": "android",
+                  "distribution": "play",
+                  "latest": {
+                    "id": 12,
+                    "platform": "android",
+                    "distribution": "play",
+                    "version": "1.4.0",
+                    "buildNumber": 42,
+                    "runtimeVersion": "1.0.0",
+                    "apkHash": null,
+                    "size": null,
+                    "storeUrl": "https://play.google.com/store/apps/details?id=biz.hyzmat.demo",
+                    "url": null,
+                    "notes": {
+                      "en": "Faster start"
+                    },
+                    "createdBy": "token:ci",
+                    "createdAt": "2026-12-22T10:00:00.000Z"
+                  },
+                  "minBuildNumber": 40,
+                  "qrSvg": null,
+                  "affected": 3
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Codes: `bad_request`, `invalid_platform`, `invalid_distribution`, `invalid_build`, `build_unknown`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "the request is not valid",
+                  "code": "bad_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Codes: `token_invalid`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "missing or invalid API token",
+                  "code": "token_invalid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Codes: `token_scope`, `token_app_mismatch`, `account_suspended`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "this token does not have the needed scope",
+                  "code": "token_scope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Codes: `not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "unknown app",
+                  "code": "not_found"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Codes: `min_above_latest`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "this app is archived",
+                  "code": "min_above_latest"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/push/send": {
+      "post": {
+        "operationId": "sendPush",
+        "tags": [
+          "Push"
+        ],
+        "summary": "Send a push notification",
+        "description": "Sends to the devices of one app. Send an `Idempotency-Key` header so a retry does not send twice. An account token may name any app of the account. Token scope: push.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "The same key sends once.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "example": "order-1042-shipped"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushSendRequest"
+              },
+              "example": {
+                "app": "demo",
+                "title": {
+                  "en": "Order sent",
+                  "ru": "Заказ отправлен",
+                  "tk": "Sargyt ugradyldy"
+                },
+                "body": "#1042",
+                "kind": "visible",
+                "clientIds": [
+                  "6f1c2f0e-3b7a-4c55-9d5e-2a1b7c9d0e4f"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The campaign.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushSendResult"
+                },
+                "example": {
+                  "campaignId": 128
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Codes: `bad_request`, `invalid_campaign`, `invalid_segment`, `segment_too_large`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "the request is not valid",
+                  "code": "bad_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Codes: `token_invalid`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "missing or invalid API token",
+                  "code": "token_invalid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Codes: `token_scope`, `token_app_mismatch`, `push_limit`, `account_suspended`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "this token does not have the needed scope",
+                  "code": "token_scope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Codes: `not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "unknown app",
+                  "code": "not_found"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Codes: `payload_too_large`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "the storage limit of this account is reached",
+                  "code": "payload_too_large"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ota/{app}/manifest": {
+      "get": {
+        "operationId": "getManifest",
+        "tags": [
+          "Devices"
+        ],
+        "summary": "Ask for the newest update",
+        "description": "The Expo Updates protocol, versions 1 and 0. Used by `expo-updates`, not by servers. A request without `expo-protocol-version`, or with `0`, gets protocol 0: the answer follows `Accept`, and \"no update\" is 404 `no_update`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "description": "The app slug.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "example": "demo"
+          },
+          {
+            "name": "expo-protocol-version",
+            "in": "header",
+            "description": "Missing means 0.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            }
+          },
+          {
+            "name": "expo-platform",
+            "in": "header",
+            "description": "The device platform.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ios",
+                "android"
+              ]
+            },
+            "required": true
+          },
+          {
+            "name": "expo-runtime-version",
+            "in": "header",
+            "description": "The runtime version of the installed app.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "expo-channel-name",
+            "in": "header",
+            "description": "The channel to read.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eas-client-id",
+            "in": "header",
+            "description": "Install id, for rollouts.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expo-current-update-id",
+            "in": "header",
+            "description": "The running update.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expo-embedded-update-id",
+            "in": "header",
+            "description": "The update inside the app.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expo-recent-failed-update-ids",
+            "in": "header",
+            "description": "Updates that crashed.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "accept",
+            "in": "header",
+            "description": "Answer types the client reads.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "hyzmat-dist",
+            "in": "header",
+            "description": "Where the app was installed from.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "appstore",
+                "testflight",
+                "play",
+                "sideload"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Protocol 1: multipart with a manifest or a directive. Protocol 0: multipart, or the manifest as JSON with an `expo-signature` header.",
+            "content": {
+              "multipart/mixed": {
+                "schema": {
+                  "type": "string",
+                  "description": "multipart/mixed body"
+                },
+                "example": "--boundary\r\n…\r\n--boundary--\r\n"
+              }
+            },
+            "headers": {
+              "expo-protocol-version": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "0",
+                    "1"
+                  ]
+                }
+              },
+              "expo-signature": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Only on a protocol 0 JSON answer."
+              }
+            }
+          },
+          "204": {
+            "description": "Protocol 1: nothing new."
+          },
+          "400": {
+            "description": "Codes: `protocol_unsupported`, `invalid_platform`, `invalid_runtime_version`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "the request is not valid",
+                  "code": "protocol_unsupported"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Codes: `no_update`, `not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "unknown app",
+                  "code": "not_found"
+                }
+              }
+            }
+          },
+          "406": {
+            "description": "Codes: `not_acceptable`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "accept multipart/mixed, application/expo+json or application/json",
+                  "code": "not_acceptable"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ota/assets/{hash}": {
+      "get": {
+        "operationId": "getAsset",
+        "tags": [
+          "Assets"
+        ],
+        "summary": "Download a file",
+        "description": "A file of an update or a build. Cached forever by hash. With `A-IM: bsdiff` the answer may be a patch (226).",
+        "security": [],
+        "parameters": [
+          {
+            "name": "hash",
+            "in": "path",
+            "description": "SHA-256 of the file.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$",
+              "description": "SHA-256 of the file, base64url without padding."
+            },
+            "required": true,
+            "example": "47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWG3hSuFU8"
+          },
+          {
+            "name": "A-IM",
+            "in": "header",
+            "description": "Ask for a patch.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bsdiff"
+              ]
+            }
+          },
+          {
+            "name": "expo-current-update-id",
+            "in": "header",
+            "description": "The base of the patch.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                },
+                "example": "(file bytes)"
+              }
+            }
+          },
+          "226": {
+            "description": "A bsdiff patch from the running bundle.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                },
+                "example": "(patch bytes)"
+              }
+            }
+          },
+          "304": {
+            "description": "Not changed."
+          },
+          "400": {
+            "description": "Codes: `invalid_hash`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "the request is not valid",
+                  "code": "invalid_hash"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Codes: `not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "unknown app",
+                  "code": "not_found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ota/{app}/version": {
+      "get": {
+        "operationId": "getVersion",
+        "tags": [
+          "Builds"
+        ],
+        "summary": "Is a newer app build out",
+        "description": "Tells an installed app whether it should or must update from the store.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "description": "The app slug.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "example": "demo"
+          },
+          {
+            "name": "platform",
+            "in": "query",
+            "description": "The device platform.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ios",
+                "android"
+              ]
+            },
+            "required": true,
+            "example": "android"
+          },
+          {
+            "name": "dist",
+            "in": "query",
+            "description": "Where the app was installed from.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "appstore",
+                "testflight",
+                "play",
+                "sideload"
+              ]
+            },
+            "example": "play"
+          },
+          {
+            "name": "build",
+            "in": "query",
+            "description": "The installed build number.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "required": true,
+            "example": 40
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer. Cache it for 5 minutes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionInfo"
+                },
+                "example": {
+                  "latest": {
+                    "version": "1.4.0",
+                    "build": 42,
+                    "url": "https://play.google.com/store/apps/details?id=biz.hyzmat.demo",
+                    "notes": {
+                      "en": "Faster start"
+                    }
+                  },
+                  "minBuild": 40,
+                  "required": false,
+                  "recommended": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Codes: `invalid_platform`, `invalid_build`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "the request is not valid",
+                  "code": "invalid_platform"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Codes: `not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "unknown app",
+                  "code": "not_found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ota/{app}/builds/{file}": {
+      "get": {
+        "operationId": "downloadBuild",
+        "tags": [
+          "Builds"
+        ],
+        "summary": "Download an APK",
+        "description": "The file name is the build id followed by `.apk`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "description": "The app slug.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "example": "demo"
+          },
+          {
+            "name": "file",
+            "in": "path",
+            "description": "`{buildId}.apk`",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+\\.apk$"
+            },
+            "required": true,
+            "example": "12.apk"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The APK.",
+            "content": {
+              "application/vnd.android.package-archive": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                },
+                "example": "(APK bytes)"
+              }
+            }
+          },
+          "304": {
+            "description": "Not changed."
+          },
+          "404": {
+            "description": "Codes: `not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "unknown app",
+                  "code": "not_found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ota/{app}/tester/verify": {
+      "get": {
+        "operationId": "verifyTesterInvite",
+        "tags": [
+          "Devices"
+        ],
+        "summary": "Check a tester invite",
+        "description": "Returns the channels an invite link opens.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "description": "The app slug.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "example": "demo"
+          },
+          {
+            "name": "t",
+            "in": "query",
+            "description": "The invite token.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "example": "k3J9x"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The channels.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TesterInvite"
+                },
+                "example": {
+                  "channels": [
+                    "beta"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Codes: `bad_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "the request is not valid",
+                  "code": "bad_request"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Codes: `invite_unknown`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "unknown app",
+                  "code": "invite_unknown"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Codes: `too_many_requests`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "too many requests",
+                  "code": "too_many_requests"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ota/{app}/events": {
+      "post": {
+        "operationId": "sendDeviceEvents",
+        "tags": [
+          "Devices"
+        ],
+        "summary": "Report launches and crashes",
+        "description": "Sent by the app package. Unknown event types are skipped.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "description": "The app slug.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "example": "demo"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceEventsRequest"
+              },
+              "example": {
+                "installId": "3f1c9a2e-5b7d-4e8a-9c61-0d2f4a6b8c10",
+                "events": [
+                  {
+                    "type": "launched",
+                    "updateId": "0190f3c2-7d1a-7e4b-9c1f-2b6a5d4e3f21"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Counted."
+          },
+          "400": {
+            "description": "Codes: `invalid_events`, `invalid_install_id`, `too_many_events`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "the request is not valid",
+                  "code": "invalid_events"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Codes: `not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "unknown app",
+                  "code": "not_found"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Codes: `payload_too_large`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "the storage limit of this account is reached",
+                  "code": "payload_too_large"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Codes: `too_many_requests`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "too many requests",
+                  "code": "too_many_requests"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ota/{app}/push/register": {
+      "post": {
+        "operationId": "registerPushToken",
+        "tags": [
+          "Devices"
+        ],
+        "summary": "Save a device push token",
+        "description": "Sent by the app package after it gets an APNs or FCM token.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "description": "The app slug.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "example": "demo"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushRegisterRequest"
+              },
+              "example": {
+                "installId": "3f1c9a2e-5b7d-4e8a-9c61-0d2f4a6b8c10",
+                "provider": "fcm",
+                "token": "fcm-device-token",
+                "marketingOptIn": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Saved."
+          },
+          "400": {
+            "description": "Codes: `invalid_push_token`, `invalid_install_id`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "the request is not valid",
+                  "code": "invalid_push_token"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Codes: `not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "unknown app",
+                  "code": "not_found"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Codes: `payload_too_large`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "the storage limit of this account is reached",
+                  "code": "payload_too_large"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Codes: `too_many_requests`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "too many requests",
+                  "code": "too_many_requests"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ota/{app}/ws": {
+      "get": {
+        "operationId": "openDeviceSocket",
+        "tags": [
+          "Devices"
+        ],
+        "summary": "Live channel to open apps",
+        "description": "A WebSocket. The app sends `{\"type\":\"hello\",\"installId\",\"platform\",\"runtimeVersion\",\"channel\"}` first; the server then sends `{\"type\":\"update\",\"groupId\",\"critical\"}` or `{\"type\":\"version\"}`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "description": "The app slug.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "example": "demo"
+          }
+        ],
+        "responses": {
+          "101": {
+            "description": "Switched to WebSocket."
+          },
+          "404": {
+            "description": "Codes: `not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "unknown app",
+                  "code": "not_found"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Codes: `too_many_requests`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "too many requests",
+                  "code": "too_many_requests"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "apiToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "An `ota_…` token."
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "English message, for developers."
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable code to branch on, for example `bad_request` or `token_invalid`."
+          }
+        },
+        "required": [
+          "error",
+          "code"
+        ]
+      },
+      "AssetsMissingError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$",
+              "description": "SHA-256 of the file, base64url without padding."
+            },
+            "description": "Sent with code `assets_missing`."
+          }
+        },
+        "required": [
+          "error",
+          "code"
+        ]
+      },
+      "TokenInfo": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "app": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The app of the token; null for an account token."
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "publish",
+                "read",
+                "keys",
+                "push"
+              ]
+            }
+          }
+        },
+        "required": [
+          "name",
+          "app",
+          "scopes"
+        ]
+      },
+      "AssetCheckRequest": {
+        "type": "object",
+        "properties": {
+          "assets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "hash": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{43}$",
+                  "description": "SHA-256 of the file, base64url without padding."
+                },
+                "size": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              },
+              "required": [
+                "hash"
+              ]
+            },
+            "maxItems": 5000
+          }
+        },
+        "required": [
+          "assets"
+        ]
+      },
+      "AssetCheckResult": {
+        "type": "object",
+        "properties": {
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$",
+              "description": "SHA-256 of the file, base64url without padding."
+            }
+          }
+        },
+        "required": [
+          "missing"
+        ]
+      },
+      "UpdateRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "groupId": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android"
+            ]
+          },
+          "runtimeVersion": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "bundle",
+              "rollback"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "halted"
+            ]
+          },
+          "rolloutPct": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "critical": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "gitCommit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "republishedFrom": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "groupId",
+          "channel",
+          "platform",
+          "runtimeVersion",
+          "kind",
+          "status",
+          "rolloutPct",
+          "critical",
+          "message",
+          "gitCommit",
+          "republishedFrom",
+          "createdBy",
+          "createdAt"
+        ]
+      },
+      "HashRef": {
+        "type": "object",
+        "properties": {
+          "hash": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "description": "SHA-256 of the file, base64url without padding."
+          }
+        },
+        "required": [
+          "hash"
+        ]
+      },
+      "PublishPlatform": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android"
+            ]
+          },
+          "runtimeVersion": {
+            "type": "string"
+          },
+          "launchAsset": {
+            "$ref": "#/components/schemas/HashRef"
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HashRef"
+            },
+            "maxItems": 5000
+          },
+          "expoClient": {
+            "type": "object",
+            "description": "Overrides the top-level `expoClient` for this platform.",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "platform",
+          "runtimeVersion",
+          "launchAsset"
+        ]
+      },
+      "PublishRequest": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string"
+          },
+          "platforms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublishPlatform"
+            },
+            "minItems": 1,
+            "maxItems": 2
+          },
+          "expoClient": {
+            "type": "object",
+            "description": "The app config the client shows as `Constants.expoConfig`.",
+            "additionalProperties": true
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 1000,
+            "default": ""
+          },
+          "gitCommit": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[0-9a-fA-F]*$"
+          },
+          "rolloutPct": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 100
+          },
+          "critical": {
+            "type": "boolean",
+            "default": false
+          },
+          "releaseNotes": {
+            "type": "object",
+            "properties": {
+              "tk": {
+                "type": "string",
+                "maxLength": 4000
+              },
+              "ru": {
+                "type": "string",
+                "maxLength": 4000
+              },
+              "en": {
+                "type": "string",
+                "maxLength": 4000
+              }
+            },
+            "additionalProperties": false
+          },
+          "notify": {
+            "type": "boolean",
+            "description": "Silent push to devices that are offline. Default: on when `critical`."
+          }
+        },
+        "required": [
+          "channel",
+          "platforms"
+        ]
+      },
+      "CreatedUpdate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android"
+            ]
+          },
+          "runtimeVersion": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "platform",
+          "runtimeVersion",
+          "createdAt"
+        ]
+      },
+      "CreatedGroup": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string"
+          },
+          "updates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreatedUpdate"
+            }
+          }
+        },
+        "required": [
+          "groupId",
+          "updates"
+        ]
+      },
+      "PromoteRequest": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string"
+          },
+          "toChannel": {
+            "type": "string"
+          },
+          "notify": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "groupId",
+          "toChannel"
+        ]
+      },
+      "RollbackRequest": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string"
+          },
+          "toGroupId": {
+            "type": "string"
+          },
+          "embedded": {
+            "type": "boolean",
+            "default": false
+          },
+          "notify": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "channel"
+        ],
+        "description": "Give either `toGroupId` or `embedded: true`, never both."
+      },
+      "RolloutRequest": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string"
+          },
+          "pct": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "groupId",
+          "pct"
+        ]
+      },
+      "RolloutResult": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string"
+          },
+          "rolloutPct": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "groupId",
+          "rolloutPct"
+        ]
+      },
+      "HaltRequest": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Cut to 200 characters."
+          },
+          "notify": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "groupId"
+        ]
+      },
+      "HaltResult": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string"
+          },
+          "created": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreatedGroup"
+            },
+            "description": "Updates created so devices move back."
+          },
+          "supersededRollouts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "groupId",
+          "created",
+          "supersededRollouts"
+        ]
+      },
+      "SigningKeyRequest": {
+        "type": "object",
+        "properties": {
+          "privateKeyPem": {
+            "type": "string"
+          },
+          "publicKeyPem": {
+            "type": "string"
+          },
+          "certificatePem": {
+            "type": "string"
+          },
+          "keyId": {
+            "type": "string",
+            "default": "main",
+            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+          }
+        },
+        "required": [
+          "privateKeyPem",
+          "publicKeyPem",
+          "certificatePem"
+        ]
+      },
+      "SigningKeyResult": {
+        "type": "object",
+        "properties": {
+          "keyId": {
+            "type": "string"
+          },
+          "certificateSha256": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "keyId",
+          "certificateSha256"
+        ]
+      },
+      "Build": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android"
+            ]
+          },
+          "distribution": {
+            "type": "string",
+            "enum": [
+              "appstore",
+              "testflight",
+              "play",
+              "sideload"
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "buildNumber": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "runtimeVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "apkHash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "storeUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "platform",
+          "distribution",
+          "version",
+          "buildNumber",
+          "runtimeVersion",
+          "apkHash",
+          "size",
+          "storeUrl",
+          "url",
+          "notes",
+          "createdBy",
+          "createdAt"
+        ]
+      },
+      "VersionPolicy": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android"
+            ]
+          },
+          "distribution": {
+            "type": "string",
+            "enum": [
+              "appstore",
+              "testflight",
+              "play",
+              "sideload"
+            ]
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Build"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minBuildNumber": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "qrSvg": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "platform",
+          "distribution",
+          "latest",
+          "minBuildNumber",
+          "qrSvg"
+        ]
+      },
+      "BuildsPage": {
+        "type": "object",
+        "properties": {
+          "builds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Build"
+            },
+            "maxItems": 200
+          },
+          "policies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VersionPolicy"
+            }
+          }
+        },
+        "required": [
+          "builds",
+          "policies"
+        ]
+      },
+      "AddBuildRequest": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android"
+            ]
+          },
+          "distribution": {
+            "type": "string",
+            "enum": [
+              "appstore",
+              "testflight",
+              "play",
+              "sideload"
+            ]
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[0-9A-Za-z.+-]+$"
+          },
+          "buildNumber": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "runtimeVersion": {
+            "type": "string"
+          },
+          "storeUrl": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 500,
+            "description": "https only. Required unless `distribution` is `sideload`."
+          },
+          "apkHash": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "description": "An uploaded APK. Required for `sideload` (Android only)."
+          },
+          "notes": {
+            "type": "object",
+            "properties": {
+              "tk": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "ru": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "en": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            }
+          },
+          "min": {
+            "type": "boolean",
+            "default": false,
+            "description": "Also make this build the minimum."
+          }
+        },
+        "required": [
+          "platform",
+          "distribution",
+          "version",
+          "buildNumber"
+        ]
+      },
+      "VersionPolicyRequest": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android"
+            ]
+          },
+          "distribution": {
+            "type": "string",
+            "enum": [
+              "appstore",
+              "testflight",
+              "play",
+              "sideload"
+            ]
+          },
+          "latestBuildId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Absent: keep. null: no latest build."
+          },
+          "minBuildNumber": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "platform",
+          "distribution"
+        ]
+      },
+      "VersionPolicyResult": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android"
+            ]
+          },
+          "distribution": {
+            "type": "string",
+            "enum": [
+              "appstore",
+              "testflight",
+              "play",
+              "sideload"
+            ]
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Build"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minBuildNumber": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "qrSvg": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "affected": {
+            "type": "integer",
+            "description": "Devices seen in the last 30 days below the minimum."
+          }
+        },
+        "required": [
+          "affected"
+        ],
+        "description": "With `preview`, only `affected` is sent."
+      },
+      "Segment": {
+        "type": "object",
+        "properties": {
+          "platforms": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ios",
+                "android"
+              ]
+            }
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100
+          },
+          "runtimes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100
+          },
+          "appVersions": {
+            "type": "string",
+            "description": "For example `>=1.3.0, <2.0.0`."
+          },
+          "updateIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100
+          },
+          "distributions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100
+          },
+          "locales": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]{2}$"
+            },
+            "maxItems": 100
+          },
+          "activeWithinDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "clientIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10000
+          },
+          "excludeUpdateIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100
+          }
+        },
+        "additionalProperties": false
+      },
+      "PushText": {
+        "oneOf": [
+          {
+            "type": "string",
+            "description": "Used for all three languages."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tk": {
+                "type": "string"
+              },
+              "ru": {
+                "type": "string"
+              },
+              "en": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "PushSendRequest": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string",
+            "description": "The app slug."
+          },
+          "title": {
+            "$ref": "#/components/schemas/PushText"
+          },
+          "body": {
+            "$ref": "#/components/schemas/PushText"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "visible",
+              "silent"
+            ]
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 1024
+            },
+            "maxProperties": 20
+          },
+          "imageUrl": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 2048
+          },
+          "deepLink": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "segment": {
+            "$ref": "#/components/schemas/Segment"
+          },
+          "clientIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10000
+          },
+          "sendAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "collapseId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "ttlS": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2419200,
+            "default": 86400
+          },
+          "urgent": {
+            "type": "boolean"
+          },
+          "marketing": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "app",
+          "kind"
+        ],
+        "description": "Title at most 100 characters, body at most 1000, the whole payload at most 3800 bytes."
+      },
+      "PushSendResult": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "campaignId"
+        ]
+      },
+      "VersionInfo": {
+        "type": "object",
+        "properties": {
+          "latest": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "version": {
+                "type": "string"
+              },
+              "build": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "notes": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "version",
+              "build",
+              "url",
+              "notes"
+            ]
+          },
+          "minBuild": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "recommended": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "latest",
+          "minBuild",
+          "required",
+          "recommended"
+        ]
+      },
+      "TesterInvite": {
+        "type": "object",
+        "properties": {
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "channels"
+        ]
+      },
+      "DeviceEvent": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "launched",
+              "crash",
+              "push_open"
+            ]
+          },
+          "updateId": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string",
+            "maxLength": 1024
+          },
+          "ts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "cid": {
+            "description": "Campaign of an opened push."
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "DeviceEventsRequest": {
+        "type": "object",
+        "properties": {
+          "installId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeviceEvent"
+            },
+            "maxItems": 50
+          }
+        },
+        "required": [
+          "installId",
+          "events"
+        ]
+      },
+      "PushRegisterRequest": {
+        "type": "object",
+        "properties": {
+          "installId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "apns",
+              "fcm"
+            ]
+          },
+          "token": {
+            "type": "string"
+          },
+          "apnsEnv": {
+            "type": "string",
+            "enum": [
+              "development",
+              "production"
+            ]
+          },
+          "marketingOptIn": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "installId"
+        ],
+        "description": "`provider` and `token` go together."
+      }
+    }
+  }
+}
