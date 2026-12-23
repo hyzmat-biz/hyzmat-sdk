@@ -100,13 +100,17 @@ impl Core {
                 let message = format!("No API key: pass one or set {}.", config.env);
                 HyzmatError::new(0, "missing_key", message)
             })?;
-        let mut authorization = HeaderValue::from_str(&format!("Bearer {key}")).map_err(|_| {
-            HyzmatError::new(
-                0,
-                "invalid_key",
-                "The API key has characters that cannot be sent.",
-            )
-        })?;
+        // `HeaderValue` alone is not enough: newer versions of `http` take letters outside ASCII.
+        let mut authorization = HeaderValue::from_str(&format!("Bearer {key}"))
+            .ok()
+            .filter(|_| {
+                key.bytes()
+                    .all(|byte| byte.is_ascii_graphic() || byte == b' ')
+            })
+            .ok_or_else(|| {
+                let message = "The API key has characters that cannot be sent.";
+                HyzmatError::new(0, "invalid_key", message)
+            })?;
         authorization.set_sensitive(true);
 
         let base_url = options.base_url.as_deref().unwrap_or(config.base_url);

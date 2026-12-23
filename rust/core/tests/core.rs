@@ -54,6 +54,19 @@ fn says_which_variable_is_missing() {
     assert!(error.message().contains("HYZMAT_TEST_KEY_THAT_IS_NOT_SET"));
 }
 
+#[test]
+fn refuses_a_key_that_cannot_be_sent_without_repeating_it() {
+    for bad in ["two\nlines", "ключ", "key\u{7f}"] {
+        let options = Options {
+            api_key: Some(bad.into()),
+            ..Options::default()
+        };
+        let error = Core::new(&CONFIG, options).unwrap_err();
+        assert_eq!((error.status(), error.code()), (0, "invalid_key"));
+        assert!(!error.message().contains(bad));
+    }
+}
+
 #[tokio::test]
 async fn turns_an_error_answer_into_an_error() {
     let body = json!({"error": "No such thing", "code": "not_found"});
