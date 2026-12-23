@@ -29,7 +29,7 @@ export type WebhookEvent = {
 }[keyof webhooks];
 
 export interface WriteOptions extends RequestOptions {
-    /** The same key does the change only once. By default each call gets its own. */
+    /** The same key does the change only once. By default each call gets its own. Up to 128 printable ASCII characters. */
     idempotencyKey?: string;
 }
 

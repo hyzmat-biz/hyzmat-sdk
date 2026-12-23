@@ -3,6 +3,7 @@ import os
 import pickle
 import struct
 import zlib
+from math import inf
 from pathlib import Path
 from uuid import uuid4
 
@@ -59,6 +60,19 @@ async def test_every_write_has_its_own_key_or_yours(mode: str, clock: list[float
 
 
 @pytest.mark.anyio
+async def test_an_empty_key_is_none_and_a_wrong_one_is_not_sent(mode: str) -> None:
+    server = Server(command("waiting"))
+    pos = make(mode, POS, server)
+    await result(pos.products.delete("p", idempotency_key=" "))
+    assert len(server.requests[0].headers["idempotency-key"]) == 36
+    for key in ("sargyt-№7", "k" * 129):
+        with pytest.raises(HyzmatError) as failed:
+            await result(pos.products.delete("p", idempotency_key=key))
+        assert failed.value.code == "invalid_argument"
+    assert len(server.requests) == 1
+
+
+@pytest.mark.anyio
 async def test_iterate_walks_all_pages(mode: str) -> None:
     server = Server(
         reply(200, {"data": [{"id": "1"}, {"id": "2"}], "next_cursor": "n"}),
@@ -91,6 +105,14 @@ async def test_wait_for_gives_up(mode: str, clock: list[float]) -> None:
     assert answer["status"] == "waiting" and clock[0] == 2.5
     queries = [request.url.query for request in server.requests]
     assert queries == [b"wait=3", b"wait=2", b"wait=1", b""]
+
+
+@pytest.mark.anyio
+async def test_wait_for_without_an_end(mode: str, clock: list[float]) -> None:
+    server = Server(command("done"))
+    answer = await result(make(mode, POS, server).commands.wait_for("c1", timeout=inf))
+    assert answer["status"] == "done"
+    assert server.requests[0].url.query == b"wait=20"
 
 
 @pytest.mark.anyio

@@ -84,8 +84,8 @@ Left out: `ingestEvents`, which the browser package and the apps call. The TypeS
 | `webhooks.list/create/get/update/delete/test/deliveries` | listWebhooks … listWebhookDeliveries |
 | `sandbox.till()` / `setTill(body)` / `sale(body)` / `reset()` | getSandboxTill / setSandboxTill / createSandboxSale / resetSandbox (test keys only) |
 
-`write?` is `{idempotencyKey?}`: every write that a till carries out answers with a `Command` and gets its own key by itself, so it is safe to repeat.
-`waitFor` asks `getCommand` with `wait` (20 s at most) again and again until the status is not `waiting`, or `timeout` (60 s) is over.
+`write?` is `{idempotencyKey?}`: every write that a till carries out answers with a `Command` and gets its own key by itself, so it is safe to repeat. An empty key counts as none; one that is not 1 to 128 printable ASCII characters is `invalid_argument` before anything is sent.
+`waitFor` asks `getCommand` with `wait` (20 s at most) again and again until the status is not `waiting`, or `timeout` (60 s) is over. The usual retries come on top when the server does not answer.
 It gives back the command as it is then: `done`, `rejected`, `expired`, or still `waiting` when the till is off. Only a failed request is an error. A `wait` never makes the request run into its own time limit.
 Every list answers `{data, next_cursor}`; `iterate` goes on with `next_cursor` until it is null. `webhooks.list` and `shops.list` have one page only and give back the list itself, like `webhooks.deliveries`.
 Rust names three of them its own way: `stock().move_goods(body)` (`move` is reserved), `commands().wait_for_up_to(id, time)` for `timeout` and `wait`, and `products().idempotency_key(key)` before the method for `write`.

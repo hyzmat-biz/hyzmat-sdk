@@ -1,4 +1,4 @@
-import { type Core, type RequestOptions, seg, sleep } from '@hyzmat/core';
+import { type Core, HyzmatError, type RequestOptions, seg, sleep } from '@hyzmat/core';
 import type {
     Category,
     CategoryCreate,
@@ -54,9 +54,16 @@ import type {
 /** The longest the server keeps one question open, in seconds. */
 const LONGEST_WAIT = 20;
 
+/** The key of a write: yours, or a new one when there is none. */
+const keyOf = (own: string | undefined): string => {
+    if (!own?.trim()) return crypto.randomUUID();
+    if (/^[\x20-\x7e]{1,128}$/.test(own)) return own;
+    throw new HyzmatError(0, 'invalid_argument', 'idempotencyKey must be up to 128 printable ASCII characters.');
+};
+
 /** A write that a till carries out. Its key makes it safe to send again. */
-const write = (core: Core, method: string, path: string, { idempotencyKey = crypto.randomUUID(), ...options }: WriteOptions = {}, json?: unknown) =>
-    core.call<Command>(method, path, { ...options, json, headers: { 'idempotency-key': idempotencyKey } });
+const write = async (core: Core, method: string, path: string, { idempotencyKey, ...options }: WriteOptions = {}, json?: unknown) =>
+    core.call<Command>(method, path, { ...options, json, headers: { 'idempotency-key': keyOf(idempotencyKey) } });
 
 /** What every list and its single things have in common. */
 class Reads<T, Q extends { cursor?: string }> {
@@ -156,15 +163,15 @@ export class Products extends Catalog<Product, ListProducts, ProductCreate, Prod
     }
 
     /** Gives the product a picture: JPEG or PNG, up to 2 MB. */
-    setPhoto(
+    async setPhoto(
         id: string,
         photo: Uint8Array | ArrayBuffer | Blob,
-        { contentType, idempotencyKey = crypto.randomUUID(), ...options }: PhotoOptions,
+        { contentType, idempotencyKey, ...options }: PhotoOptions,
     ): Promise<Command> {
         return this.#core.call('PUT', `/products/${seg(id)}/photo`, {
             ...options,
             body: photo as Blob,
-            headers: { 'content-type': contentType, 'idempotency-key': idempotencyKey },
+            headers: { 'content-type': contentType, 'idempotency-key': keyOf(idempotencyKey) },
         });
     }
 }
@@ -269,12 +276,15 @@ export class Commands extends Reads<Command, ListCommands> {
 
     /** With `wait` (up to 20 seconds) the answer comes as soon as the till is done. */
     get(id: string, query?: { wait?: number }, options?: RequestOptions): Promise<Command> {
-        return this.#core.call('GET', `/commands/${seg(id)}`, { ...options, query });
+        // The question stays open for a while, so it needs more time than other requests.
+        const timeout = options?.timeout ?? (query?.wait ? this.#core.timeout + query.wait * 1000 : undefined);
+        return this.#core.call('GET', `/commands/${seg(id)}`, { ...options, timeout, query });
     }
 
     /**
      * Waits until the till has answered and gives the command back: `done`, `rejected` (see `problem`) or `expired`.
      * When the time is over it is still `waiting`: the till is off or has no internet, and does it later.
+     * When Hyzmat itself does not answer, the usual retries come on top of the time.
      */
     async waitFor(command: Command | string, { timeout = 60_000, signal }: WaitOptions = {}): Promise<Command> {
         const id = typeof command === 'string' ? command : command.id;
@@ -282,8 +292,7 @@ export class Commands extends Reads<Command, ListCommands> {
         for (;;) {
             const asked = Date.now();
             const wait = Math.min(LONGEST_WAIT, Math.max(0, Math.ceil((end - asked) / 1000)));
-            // The question stays open for a while, so it needs more time than other requests.
-            const now = await this.get(id, { wait }, { signal, timeout: (wait + 15) * 1000 });
+            const now = await this.get(id, { wait }, { signal });
             if (now.status !== 'waiting' || Date.now() >= end) return now;
             await sleep(Math.max(0, Math.min(1000 - (Date.now() - asked), end - Date.now())), signal);
         }

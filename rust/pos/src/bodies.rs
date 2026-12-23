@@ -1421,7 +1421,7 @@ pub struct WebhookUpdate {
     /// Public https address, port 443 or 8443.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
-    /// Empty or left out: every event the key may see.
+    /// Empty: every event the key may see. Left out: stays as it is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub events: Option<Vec<String>>,
     /// Turn it off or on again. Turned on, it goes on where it stopped.
@@ -1436,7 +1436,7 @@ impl WebhookUpdate {
         self
     }
 
-    /// Empty or left out: every event the key may see.
+    /// Empty: every event the key may see. Left out: stays as it is.
     pub fn events(mut self, value: impl IntoIterator<Item = impl Into<String>>) -> Self {
         self.events = Some(value.into_iter().map(Into::into).collect());
         self

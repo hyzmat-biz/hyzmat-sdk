@@ -181,7 +181,7 @@ pub struct Product {
     pub is_serial_tracked: bool,
     /// Of a service.
     pub duration_minutes: Option<i64>,
-    /// Changes when the photo does; get it with `getProductPhoto`.
+    /// Changes when the photo does; get it with `GET /products/{id}/photo`.
     pub photo_sha256: Option<String>,
     /// The brand.
     pub brand: Option<String>,

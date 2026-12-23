@@ -448,7 +448,7 @@ export interface paths {
         get: operations["getProductPhoto"];
         /**
          * Set the photo of a product
-         * @description The body is the picture: JPEG or PNG, up to 2 MB and 16 megapixels. It is made at most 1024 pixels wide and high, so `photo_sha256` is not the hash of what you sent. Turn it upright first. 60 a minute at most. Needs `products:write`.
+         * @description The body is the picture: JPEG or PNG, up to 2 MB and 16 megapixels, or 8 for a progressive JPEG. It is made at most 1024 pixels wide and high, so `photo_sha256` is not the hash of what you sent. Turn it upright first. A company may send 60 a minute and 5000 a day. Needs `products:write`.
          */
         put: operations["setProductPhoto"];
         post?: never;
@@ -1708,7 +1708,7 @@ export interface components {
             option_1: string | null;
             option_2: string | null;
             option_3: string | null;
-            /** @description Changes when the photo does; get it with `getProductPhoto`. */
+            /** @description Changes when the photo does; get it with `GET /products/{id}/photo`. */
             photo_sha256: string | null;
             /**
              * Format: int64
@@ -2202,7 +2202,7 @@ export interface components {
         WebhookUpdate: {
             /** @description Turn it off or on again. Turned on, it goes on where it stopped. */
             active?: boolean;
-            /** @description Empty or left out: every event the key may see. */
+            /** @description Empty: every event the key may see. Left out: stays as it is. */
             events?: string[];
             /**
              * Format: uri

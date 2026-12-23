@@ -131,7 +131,7 @@ class Product(TypedDict):
     duration_minutes: int | None
     """Of a service."""
     photo_sha256: str | None
-    """Changes when the photo does; get it with `getProductPhoto`."""
+    """Changes when the photo does; get it with `GET /products/{id}/photo`."""
     brand: str | None
     """The brand."""
     detail: str | None
@@ -1011,7 +1011,7 @@ class WebhookUpdate(TypedDict, total=False):
     url: str
     """Public https address, port 443 or 8443."""
     events: Sequence[str]
-    """Empty or left out: every event the key may see."""
+    """Empty: every event the key may see. Left out: stays as it is."""
     active: bool
     """Turn it off or on again. Turned on, it goes on where it stopped."""
 

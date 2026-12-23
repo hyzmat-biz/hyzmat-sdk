@@ -72,7 +72,7 @@ impl Commands<'_> {
     /// `Rejected` (see `problem`) or `Expired`.
     ///
     /// When the time is over it is still `Waiting`: the till is off or has no internet, and does it
-    /// later.
+    /// later. When Hyzmat itself does not answer, the usual retries come on top of the time.
     pub async fn wait_for(&self, id: &str) -> Result<Command, HyzmatError> {
         self.wait_for_up_to(id, USUAL_WAIT).await
     }

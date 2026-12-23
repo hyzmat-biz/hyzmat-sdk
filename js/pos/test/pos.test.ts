@@ -107,6 +107,30 @@ describe('HyzmatPos', () => {
         }
     });
 
+    it('makes a key for an empty one and refuses one that cannot be sent', async () => {
+        const { seen, pos } = serve(command('waiting'));
+        await pos.products.delete('p', { idempotencyKey: ' ' });
+        expect(seen[0]?.key).toMatch(/^[0-9a-f-]{36}$/);
+        for (const idempotencyKey of ['sargyt-№7', 'k'.repeat(129)]) {
+            await expect(pos.products.delete('p', { idempotencyKey })).rejects.toMatchObject({ status: 0, code: 'invalid_argument' });
+            await expect(pos.products.setPhoto('p', png, { contentType: 'image/png', idempotencyKey })).rejects.toMatchObject({ code: 'invalid_argument' });
+        }
+        expect(seen).toHaveLength(1);
+    });
+
+    it('gives a question that stays open more time', async () => {
+        const limits = vi.spyOn(AbortSignal, 'timeout');
+        try {
+            const { fetch } = pages({ id: 'c1', status: 'done' });
+            const pos = new HyzmatPos({ apiKey: 'k', fetch, timeout: 5000 });
+            await pos.commands.get('c1', { wait: 20 });
+            await pos.commands.get('c1', { wait: 20 }, { timeout: 7000 });
+            expect(limits.mock.calls).toEqual([[25_000], [7000]]);
+        } finally {
+            limits.mockRestore();
+        }
+    });
+
     it('walks through all pages', async () => {
         const { urls, fetch } = pages({ data: [{ id: '1' }, { id: '2' }], next_cursor: 'n' }, { data: [{ id: '3' }], next_cursor: null });
         const all = await collect(new HyzmatPos({ apiKey: 'k', fetch }).products.iterate({ shop_id: 's' }));

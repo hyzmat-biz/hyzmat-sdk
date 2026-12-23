@@ -73,7 +73,8 @@ export class Core {
     readonly baseUrl: string;
     readonly #key: string | undefined;
     readonly #agent: string;
-    readonly #timeout: number;
+    /** The limit of one attempt in milliseconds. */
+    readonly timeout: number;
     readonly #maxRetries: number;
     readonly #fetch: typeof globalThis.fetch;
 
@@ -84,7 +85,7 @@ export class Core {
         }
         this.baseUrl = (options.baseUrl ?? config.baseUrl).replace(/\/+$/, '');
         this.#agent = `hyzmat-${config.service}-js/${config.version}`;
-        this.#timeout = options.timeout ?? 30_000;
+        this.timeout = options.timeout ?? 30_000;
         this.#maxRetries = Math.max(0, options.maxRetries ?? 2);
         const fetcher = options.fetch ?? globalThis.fetch;
         this.#fetch = (input, init) => fetcher(input, init);
@@ -140,7 +141,7 @@ export class Core {
     }
 
     async #attempt(url: string, init: RequestInit, call: Call): Promise<Response> {
-        const limit = AbortSignal.timeout(call.timeout ?? this.#timeout);
+        const limit = AbortSignal.timeout(call.timeout ?? this.timeout);
         return this.#fetch(url, { ...init, signal: call.signal ? AbortSignal.any([call.signal, limit]) : limit });
     }
 }

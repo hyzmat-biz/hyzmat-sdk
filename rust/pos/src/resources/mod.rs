@@ -16,14 +16,27 @@ pub use trade::{Orders, Refunds, Sales, Stock};
 #[derive(Debug, Clone)]
 pub(crate) struct Handle<'a> {
     pub core: &'a Core,
-    /// The key of the next write; each write makes its own when there is none.
+    /// The key of its writes; each write makes its own when there is none.
     pub key: Option<String>,
 }
 
 impl Handle<'_> {
     /// A write that a till carries out. Its key makes it safe to send again.
     pub async fn write(&self, call: Call) -> Result<Command, HyzmatError> {
-        let key = self.key.clone().unwrap_or_else(idempotency_key);
+        let key = match self.key.as_deref() {
+            None => idempotency_key(),
+            Some(own) if own.trim().is_empty() => idempotency_key(),
+            Some(own) if own.len() <= 128 && own.bytes().all(|b| matches!(b, b' '..=b'~')) => {
+                own.to_owned()
+            }
+            Some(_) => {
+                return Err(HyzmatError::new(
+                    0,
+                    "invalid_argument",
+                    "The idempotency key must be up to 128 printable ASCII characters.",
+                ));
+            }
+        };
         self.core.json(call.idempotency_key(key)).await
     }
 
@@ -94,8 +107,9 @@ pub(crate) use lists;
 /// The own key of the writes of a resource.
 macro_rules! own_key {
     () => {
-        /// Sends the next write with this key instead of a new one. The same key does a change only
-        /// once, also after a restart of your program. Use a key for one change only.
+        /// Sends the write with this key instead of a new one: `pos.products().idempotency_key("a")
+        /// .update(id, changes)`. The same key does a change only once, also after a restart of your
+        /// program, so take the resource anew for each change. Up to 128 printable ASCII characters.
         pub fn idempotency_key(mut self, key: impl Into<String>) -> Self {
             self.0.key = Some(key.into());
             self

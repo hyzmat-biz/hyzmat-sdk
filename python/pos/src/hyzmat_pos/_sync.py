@@ -11,7 +11,7 @@ from typing import Any, Literal
 from uuid import uuid4
 
 import httpx
-from hyzmat_core import Core, Settings, compact, seg
+from hyzmat_core import Core, HyzmatError, Settings, compact, seg
 from typing_extensions import Unpack
 
 from ._version import __version__
@@ -83,6 +83,16 @@ def _query(params: Mapping[str, Any]) -> dict[str, Any]:
     return {name.rstrip("_"): value for name, value in params.items()}
 
 
+def _key(own: str | None) -> str:
+    """The key of a write: yours, or a new one when there is none."""
+    if own is None or not own.strip():
+        return str(uuid4())
+    if len(own) > 128 or not (own.isascii() and own.isprintable()):
+        text = "idempotency_key must be up to 128 printable ASCII characters."
+        raise HyzmatError(0, "invalid_argument", text)
+    return own
+
+
 class _Resource:
     def __init__(self, core: Core) -> None:
         self._core = core
@@ -91,7 +101,7 @@ class _Resource:
         self, method: str, path: str, key: str | None, body: Mapping[str, Any] | None = None
     ) -> Command:
         """A change that a till carries out. Its key makes it safe to send again."""
-        headers = {"Idempotency-Key": key or str(uuid4())}
+        headers = {"Idempotency-Key": _key(key)}
         return self._core.call(method, path, body=body, headers=headers)
 
     def _pages(self, path: str, params: Mapping[str, Any]) -> Iterator[Any]:
@@ -176,7 +186,7 @@ class Products(_Resource):
         """Gives the product a picture of up to 2 MB."""
         headers = {
             "Content-Type": content_type,
-            "Idempotency-Key": idempotency_key or str(uuid4()),
+            "Idempotency-Key": _key(idempotency_key),
         }
         return self._core.call("PUT", f"/products/{seg(id)}/photo", content=photo, headers=headers)
 
@@ -435,13 +445,14 @@ class Commands(_Resource):
         """Waits until the till has answered and gives the command back.
 
         It is then `done`, `rejected` (see `problem`) or `expired`. When the time (in seconds) is
-        over it is still `waiting`: the till is off or has no internet, and does it later.
+        over it is still `waiting`: the till is off or has no internet, and does it later. When
+        Hyzmat itself does not answer, the usual retries come on top of the time.
         """
         id = command if isinstance(command, str) else command["id"]
         end = monotonic() + timeout
         while True:
             asked = monotonic()
-            wait = min(LONGEST_WAIT, max(0, ceil(end - asked)))
+            wait = ceil(min(LONGEST_WAIT, max(0.0, end - asked)))
             now = self.get(id, wait=wait)
             left = end - monotonic()
             if now["status"] != "waiting" or left <= 0:

@@ -24,6 +24,20 @@ fn command(status: &str) -> Answer {
 }
 
 #[tokio::test]
+async fn makes_a_key_for_an_empty_one_and_refuses_one_that_cannot_be_sent() {
+    let server = Server::start(vec![command("waiting")]).await;
+    let pos = client(&server);
+    let delete = async |key: &str| pos.products().idempotency_key(key).delete("p").await;
+    delete(" ").await.unwrap();
+    for key in ["sargyt-№7", &"k".repeat(129)] {
+        assert_eq!(delete(key).await.unwrap_err().code(), "invalid_argument");
+    }
+    let seen = server.seen();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].headers["idempotency-key"].len(), 36);
+}
+
+#[tokio::test]
 async fn gives_every_write_its_own_key_or_yours() {
     let busy = Answer::json(503, json!({})).header("retry-after", "0");
     let server = Server::start(vec![busy, command("waiting")]).await;
