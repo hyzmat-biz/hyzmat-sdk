@@ -12,7 +12,7 @@ mod macros;
 mod pager;
 mod webhook;
 
-pub use client::{Call, Core, Options, ServiceConfig, env_var, idempotency_key, segment};
+pub use client::{Call, Core, Options, ServiceConfig, env_var, idempotency_key, pause, segment};
 pub use error::HyzmatError;
 pub use pager::{Page, Pager};
 pub use webhook::{

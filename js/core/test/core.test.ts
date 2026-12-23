@@ -76,6 +76,25 @@ describe('Core', () => {
         expect(await failure(core().call('GET', '/x'))).toMatchObject({ status: 413, code: 'http_413' });
     });
 
+    it('keeps the whole JSON of an error answer', async () => {
+        const answer = { error: 'Not enough', code: 'out_of_stock', items: [{ product_id: 'p', available_milli: 0 }], request_id: 'r' };
+        const { core } = await serve(json(409, answer));
+        expect((await failure(core().call('GET', '/x'))).body).toEqual(answer);
+    });
+
+    it('has no body for an error that is not a JSON object', async () => {
+        const { core } = await serve((_, response) => void response.writeHead(413).end('<html>'), json(400, ['no']));
+        expect((await failure(core().call('GET', '/x'))).body).toBeUndefined();
+        expect((await failure(core().call('GET', '/x'))).body).toBeUndefined();
+    });
+
+    it('answers bytes as they are and asks for any type', async () => {
+        const picture = Uint8Array.of(0xff, 0xd8, 0x00, 0x80);
+        const { seen, core } = await serve((_, response) => void response.writeHead(200, { 'content-type': 'image/jpeg' }).end(picture));
+        expect(await core().call('GET', '/x', { as: 'bytes' })).toEqual(picture);
+        expect(seen[0]?.headers.accept).toBe('*/*');
+    });
+
     it('answers undefined for 204', async () => {
         const { core } = await serve((_, response) => void response.writeHead(204).end());
         expect(await core().call('DELETE', '/x')).toBeUndefined();

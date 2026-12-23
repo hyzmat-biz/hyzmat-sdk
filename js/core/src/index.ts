@@ -28,11 +28,14 @@ export class HyzmatError extends Error {
     readonly status: number;
     /** For example `quota_exceeded`, `not_found`, `network`, `timeout`, `invalid_argument`, `invalid_signature`. */
     readonly code: string;
+    /** The whole JSON of an error answer, for fields that only some errors have. Undefined when there was none. */
+    readonly body: Record<string, unknown> | undefined;
 
-    constructor(status: number, code: string, message: string, options?: { cause?: unknown }) {
+    constructor(status: number, code: string, message: string, options?: { cause?: unknown; body?: Record<string, unknown> }) {
         super(message, options);
         this.status = status;
         this.code = code;
+        this.body = options?.body;
     }
 }
 
@@ -46,7 +49,7 @@ export interface Call extends RequestOptions {
     body?: NonNullable<RequestInit['body']>;
     headers?: Record<string, string | undefined>;
     /** What to do with the answer. Default `json`. */
-    as?: 'json' | 'text' | 'response';
+    as?: 'json' | 'text' | 'response' | 'bytes';
 }
 
 export interface CoreConfig {
@@ -91,7 +94,7 @@ export class Core {
         // An empty id or `..` would end up at another address.
         if (/\/(\.{0,2})(\/|$)/.test(path)) throw new HyzmatError(0, 'invalid_argument', 'An id is empty or is not a valid id.');
         const url = this.baseUrl + path + queryString(call.query);
-        const headers: Record<string, string> = { accept: 'application/json' };
+        const headers: Record<string, string> = { accept: call.as === 'bytes' ? '*/*' : 'application/json' };
         // Browsers do not let a page set User-Agent, and an extra header would cost a preflight.
         if (typeof (globalThis as { document?: unknown }).document === 'undefined') headers['user-agent'] = this.#agent;
         if (this.#key) headers.authorization = `Bearer ${this.#key}`;
@@ -154,6 +157,7 @@ function queryString(query: Query | undefined): string {
 
 async function read(response: Response, as: NonNullable<Call['as']>): Promise<unknown> {
     if (as === 'response') return response;
+    if (as === 'bytes') return new Uint8Array(await response.arrayBuffer());
     const text = await response.text();
     if (as === 'text') return text;
     if (text === '') return undefined;
@@ -166,16 +170,18 @@ async function read(response: Response, as: NonNullable<Call['as']>): Promise<un
 
 async function toError(response: Response): Promise<HyzmatError> {
     const text = await response.text().catch(() => '');
-    let body: { message?: unknown; error?: unknown; code?: unknown } = {};
+    let parsed: unknown;
     try {
-        body = (JSON.parse(text) as typeof body | null) ?? {};
+        parsed = JSON.parse(text);
     } catch {
         // Not JSON: a proxy or an old server answered.
     }
+    const whole = typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : undefined;
+    const body: { message?: unknown; error?: unknown; code?: unknown } = whole ?? {};
     // Track puts its text in `message` and repeats the code in `error`.
     const message = [body.message, body.error].find((text) => typeof text === 'string') ?? `The server answered ${response.status}.`;
     const code = typeof body.code === 'string' ? body.code : `http_${response.status}`;
-    return new HyzmatError(response.status, code, message);
+    return new HyzmatError(response.status, code, message, { body: whole });
 }
 
 const backoff = (attempt: number) => 500 * 2 ** attempt * (0.75 + Math.random() * 0.5);
@@ -185,7 +191,8 @@ function retryAfter(response: Response): number | undefined {
     return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : undefined;
 }
 
-function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+/** Waits, and stops waiting when the signal says so. */
+export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
     return new Promise((resolve, reject) => {
         if (signal?.aborted) return reject(signal.reason);
         const stop = () => {

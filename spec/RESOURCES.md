@@ -65,5 +65,31 @@ Left out: everything a phone calls (`getManifest`, `getAsset`, `downloadBuild`, 
 `monitors.list` and `monitors.incidents` give back the list itself, without its `data` wrapper.
 Left out: `ingestEvents`, which the browser package and the apps call. The TypeScript client is `@hyzmat/track/server`, in the repository of Track.
 
-## Webhooks (`sms`, `map`, `track`)
+## POS (`HyzmatPos`, base `https://pos.hyzmat.biz/api/v1`, env `HYZMAT_POS_KEY`)
+| Method | Operation |
+| --- | --- |
+| `me()` | getKey |
+| `shops.list()` / `get(id)` / `update(id, body)` | listShops / getShop / updateShop |
+| `products.list(params)` / `iterate` / `get` / `create(body, write?)` / `update(id, body, write?)` / `delete(id, write?)` | listProducts, getProduct, createProduct, updateProduct, deleteProduct |
+| `products.photo(id)` / `products.setPhoto(id, bytes, {contentType}, write?)` | getProductPhoto / setProductPhoto |
+| `productGroups.list` / `iterate` / `get` / `create` / `update` / `delete` / `photo(id)` / `addVariants(id, body, write?)` | listProductGroups … addProductGroupVariants |
+| `categories.list` / `iterate` / `get` / `create` / `update` / `delete` | listCategories … deleteCategory |
+| `customers.list` / `iterate` / `get` / `create` / `update` / `delete` | listCustomers … deleteCustomer |
+| `stock.list(params)` / `iterate` / `get(productId)` / `move(body, write?)` | listStock / getStock / createStockMove |
+| `sales.list` / `iterate` / `get`; `refunds.list` / `iterate` / `get` | listSales, getSale; listRefunds, getRefund |
+| `orders.list` / `iterate` / `get` / `create(body, write?)` / `cancel(id, body, write?)` | listOrders, getOrder, createOrder, cancelOrder |
+| `changes.list({cursor?, shop_id?, limit?})` | listChanges (one page with `next_cursor`, `has_more` and `resync`; no `iterate`, because the program must keep the cursor) |
+| `commands.list` / `iterate` / `get(id, {wait?})` / `waitFor(command or id, {timeout?})` | listCommands / getCommand |
+| `links.list` / `iterate` / `put(body)` / `delete(resource, externalId, {shop_id})` | listLinks / putLink / deleteLink |
+| `webhooks.list/create/get/update/delete/test/deliveries` | listWebhooks … listWebhookDeliveries |
+| `sandbox.till()` / `setTill(body)` / `sale(body)` / `reset()` | getSandboxTill / setSandboxTill / createSandboxSale / resetSandbox (test keys only) |
+
+`write?` is `{idempotencyKey?}`: every write that a till carries out answers with a `Command` and gets its own key by itself, so it is safe to repeat.
+`waitFor` asks `getCommand` with `wait` (20 s at most) again and again until the status is not `waiting`, or `timeout` (60 s) is over.
+It gives back the command as it is then: `done`, `rejected`, `expired`, or still `waiting` when the till is off. Only a failed request is an error. A `wait` never makes the request run into its own time limit.
+Every list answers `{data, next_cursor}`; `iterate` goes on with `next_cursor` until it is null. `webhooks.list` and `shops.list` have one page only and give back the list itself, like `webhooks.deliveries`.
+Rust names three of them its own way: `stock().move_goods(body)` (`move` is reserved), `commands().wait_for_up_to(id, time)` for `timeout` and `wait`, and `products().idempotency_key(key)` before the method for `write`.
+An error keeps the whole answer: `error.body` holds `field`, `items` (what is missing, with `out_of_stock`) and `request_id`.
+
+## Webhooks (`sms`, `map`, `pos`, `track`)
 `verifyWebhook(rawBody, headers, secret, toleranceSeconds = 300)`; Go `sms.VerifyWebhook`, Python/Rust `verify_webhook`. Headers `X-Hyzmat-Timestamp` and `X-Hyzmat-Signature` for all of them. Vectors: `spec/webhook-vectors.json`.

@@ -211,3 +211,38 @@ fn checks_the_webhook_vectors() {
         }
     }
 }
+
+#[tokio::test]
+async fn keeps_the_whole_error_and_gives_bytes_as_they_are() {
+    let body = json!({"error": "Too few", "code": "out_of_stock", "items": [1]});
+    let server = Server::start(vec![
+        Answer::json(409, &body),
+        Answer::new(502, "text/html", "<h1>Bad</h1>"),
+        Answer::new(200, "image/png", [0xff, 0x00]),
+    ])
+    .await;
+    let options = Options {
+        max_retries: Some(0),
+        ..options(server.url())
+    };
+    let core = Core::new(&CONFIG, options).unwrap();
+    let error = core.json::<Value>(Call::get("/a")).await.unwrap_err();
+    assert_eq!(error.body(), Some(&body));
+    let error = core.json::<Value>(Call::get("/a")).await.unwrap_err();
+    assert_eq!(error.body(), None);
+    assert_eq!(core.bytes(Call::get("/a")).await.unwrap(), [0xff, 0x00]);
+    assert_eq!(server.seen()[2].headers["accept"], "*/*");
+}
+
+#[tokio::test]
+async fn a_call_can_have_its_own_time_limit() {
+    let server = Server::start(vec![Answer::silence()]).await;
+    let options = Options {
+        max_retries: Some(0),
+        ..options(server.url())
+    };
+    let call = Call::get("/slow").timeout(Duration::from_millis(50));
+    let core = Core::new(&CONFIG, options).unwrap();
+    let error = core.json::<Value>(call).await.unwrap_err();
+    assert_eq!(error.code(), "timeout");
+}

@@ -162,6 +162,15 @@ impl Core {
         Ok(String::from_utf8_lossy(&bytes).into_owned())
     }
 
+    /// Sends the call and returns the answer as it is.
+    pub async fn bytes(&self, call: Call) -> Result<Vec<u8>, HyzmatError> {
+        let call = Call {
+            accept: "*/*",
+            ..call
+        };
+        self.send(call).await.map(|(_, bytes)| bytes)
+    }
+
     fn request(&self, call: Call) -> Result<RequestBuilder, HyzmatError> {
         // An empty part, `.` or `..` would silently reach another route.
         let mut parts = call.path.split('/').skip(1);
@@ -181,8 +190,8 @@ impl Core {
             .inner
             .http
             .request(call.method, url)
-            .timeout(self.inner.timeout)
-            .header(ACCEPT, "application/json")
+            .timeout(call.timeout.unwrap_or(self.inner.timeout))
+            .header(ACCEPT, call.accept)
             .header(USER_AGENT, &self.inner.agent)
             .header(AUTHORIZATION, self.inner.authorization.clone());
         if let Some(content_type) = call.content_type {
@@ -254,6 +263,8 @@ pub struct Call {
     content_type: Option<String>,
     idempotency_key: Option<String>,
     body: Option<Body>,
+    accept: &'static str,
+    timeout: Option<Duration>,
 }
 
 impl Call {
@@ -265,6 +276,8 @@ impl Call {
             content_type: None,
             idempotency_key: None,
             body: None,
+            accept: "application/json",
+            timeout: None,
         }
     }
 
@@ -320,6 +333,12 @@ impl Call {
         self
     }
 
+    /// Another time limit for this call.
+    pub fn timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = Some(timeout);
+        self
+    }
+
     /// Makes a `POST` safe to repeat.
     pub fn idempotency_key(mut self, key: impl Into<String>) -> Self {
         self.idempotency_key = Some(key.into());
@@ -365,6 +384,11 @@ pub fn segment(value: impl fmt::Display) -> String {
         }
     }
     out
+}
+
+/// Waits. For clients that ask again and again.
+pub async fn pause(duration: Duration) {
+    tokio::time::sleep(duration).await;
 }
 
 fn random_u64() -> u64 {
@@ -452,5 +476,10 @@ async fn api_error(response: Response) -> HyzmatError {
         Some(code) => code.to_owned(),
         None => format!("http_{status}"),
     };
-    HyzmatError::new(status, code, message)
+    let error = HyzmatError::new(status, code, message);
+    if body.is_object() {
+        error.with_body(body)
+    } else {
+        error
+    }
 }

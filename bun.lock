@@ -22,6 +22,10 @@
       "name": "@hyzmat/map",
       "version": "1.0.0",
     },
+    "js/pos": {
+      "name": "@hyzmat/pos",
+      "version": "1.0.0",
+    },
     "js/sms": {
       "name": "@hyzmat/sms",
       "version": "1.0.0",
@@ -43,6 +47,8 @@
     "@hyzmat/core": ["@hyzmat/core@workspace:js/core"],
 
     "@hyzmat/map": ["@hyzmat/map@workspace:js/map"],
+
+    "@hyzmat/pos": ["@hyzmat/pos@workspace:js/pos"],
 
     "@hyzmat/sms": ["@hyzmat/sms@workspace:js/sms"],
 

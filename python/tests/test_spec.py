@@ -9,6 +9,7 @@ from typing import Any, Union, get_args, get_origin
 import pytest
 from hyzmat_map import AsyncHyzmatMap, HyzmatMap
 from hyzmat_ota import AsyncHyzmatOta, HyzmatOta
+from hyzmat_pos import AsyncHyzmatPos, HyzmatPos
 from hyzmat_sms import AsyncHyzmatSms, HyzmatSms
 from hyzmat_track import AsyncHyzmatTrack, HyzmatTrack
 from support import MODES, Server, load_spec, make, reply, result
@@ -17,6 +18,7 @@ from typing_extensions import get_type_hints, is_typeddict
 LON_LAT = [58.38, 37.95]
 AREA = {"type": "Polygon", "coordinates": []}
 POINT = {"type": "Point", "coordinates": LON_LAT}
+VARIANTS = [{"option_1": "M", "price_minor": 1}]
 FEATURE = {"type": "Feature", "geometry": POINT}
 
 # (operationId, method, positional arguments, keyword arguments)
@@ -158,6 +160,89 @@ CALLS: dict[str, list[tuple[str, str, tuple[Any, ...], dict[str, Any]]]] = {
         ("listMonitorChecks", "monitors.checks", ("m1",), {"range": "24h"}),
         ("listMonitorIncidents", "monitors.incidents", ("m1",), {"limit": 1}),
     ],
+    "pos": [
+        ("getKey", "me", (), {}),
+        ("listShops", "shops.list", (), {}),
+        ("getShop", "shops.get", ("s",), {}),
+        ("updateShop", "shops.update", ("s",), {"online_buffer_milli": 1000}),
+        ("listProducts", "products.list", (), {"barcode": "1", "ids": ["a", "b"]}),
+        ("getProductPhoto", "products.photo", ("p",), {}),
+        ("setProductPhoto", "products.set_photo", ("p", b"x"), {"content_type": "image/png"}),
+        ("createProduct", "products.create", (), {"shop_id": "s", "name": "x", "price_minor": 1}),
+        ("updateProduct", "products.update", ("p",), {"brand": None, "expected": {}}),
+        ("listProductGroups", "product_groups.list", (), {"limit": 1}),
+        ("getProductGroupPhoto", "product_groups.photo", ("g",), {}),
+        (
+            "createProductGroup",
+            "product_groups.create",
+            (),
+            {"shop_id": "s", "name": "x", "option_1_name": "S", "variants": VARIANTS},
+        ),
+        ("updateProductGroup", "product_groups.update", ("g",), {"name": "x"}),
+        ("addProductGroupVariants", "product_groups.add_variants", ("g",), {"variants": VARIANTS}),
+        ("listCategories", "categories.list", (), {}),
+        ("createCategory", "categories.create", (), {"shop_id": "s", "name": "x"}),
+        ("updateCategory", "categories.update", ("c",), {"sort_order": 2}),
+        ("listCustomers", "customers.list", (), {"phone": "+99361000000"}),
+        ("createCustomer", "customers.create", (), {"shop_id": "s", "name": "x"}),
+        ("updateCustomer", "customers.update", ("c",), {"phone": None}),
+        ("listStock", "stock.list", (), {}),
+        ("getStock", "stock.get", ("p",), {}),
+        (
+            "createStockMove",
+            "stock.move",
+            (),
+            {"shop_id": "s", "product_id": "p", "qty_milli": 1, "reason": "found"},
+        ),
+        ("listSales", "sales.list", (), {"from_": "2026-12-01T00:00:00Z", "newest": True}),
+        ("getSale", "sales.get", ("s",), {}),
+        ("listRefunds", "refunds.list", (), {"sale_id": "s"}),
+        ("getRefund", "refunds.get", ("r",), {}),
+        ("listOrders", "orders.list", (), {"state": "new"}),
+        ("getOrder", "orders.get", ("o",), {}),
+        (
+            "createOrder",
+            "orders.create",
+            (),
+            {"shop_id": "s", "external_ref": "7", "lines": [{"product_id": "p", "qty_milli": 1}]},
+        ),
+        ("cancelOrder", "orders.cancel", ("o",), {"reason": "x"}),
+        ("listChanges", "changes.list", (), {"cursor": "c"}),
+        ("listCommands", "commands.list", (), {"waiting": True}),
+        ("getCommand", "commands.get", ("c",), {"wait": 5}),
+        ("listLinks", "links.list", (), {"resource": "product"}),
+        (
+            "putLink",
+            "links.put",
+            (),
+            {"resource": "product", "external_id": "7", "shop_id": "s", "id": "p"},
+        ),
+        ("deleteLink", "links.delete", ("product", "7"), {"shop_id": "s"}),
+        ("listWebhooks", "webhooks.list", (), {}),
+        ("createWebhook", "webhooks.create", (), {"url": "https://example.com"}),
+        ("getWebhook", "webhooks.get", ("w",), {}),
+        ("updateWebhook", "webhooks.update", ("w",), {"active": False}),
+        ("deleteWebhook", "webhooks.delete", ("w",), {}),
+        ("testWebhook", "webhooks.test", ("w",), {}),
+        ("listWebhookDeliveries", "webhooks.deliveries", ("w",), {"limit": 1}),
+        ("getSandboxTill", "sandbox.till", (), {}),
+        ("setSandboxTill", "sandbox.set_till", (), {"is_online": True, "orders": "accept"}),
+        (
+            "createSandboxSale",
+            "sandbox.sale",
+            (),
+            {"shop_id": "s", "lines": [{"product_id": "p", "qty_milli": 1}]},
+        ),
+        ("resetSandbox", "sandbox.reset", (), {}),
+        ("getProduct", "products.get", ("x",), {}),
+        ("deleteProduct", "products.delete", ("x",), {}),
+        ("getProductGroup", "product_groups.get", ("x",), {}),
+        ("deleteProductGroup", "product_groups.delete", ("x",), {}),
+        ("getCategory", "categories.get", ("x",), {}),
+        ("deleteCategory", "categories.delete", ("x",), {}),
+        ("getCustomer", "customers.get", ("x",), {}),
+        ("deleteCustomer", "customers.delete", ("x",), {}),
+    ],
 }
 
 # Calls of phones, trackers, browsers and our own checks have no method.
@@ -181,6 +266,7 @@ LEFT_OUT = {
         "openDeviceSocket",
     },
     "track": {"ingestEvents"},
+    "pos": set(),
 }
 
 CLIENTS = {
@@ -188,11 +274,12 @@ CLIENTS = {
     "map": ((HyzmatMap, AsyncHyzmatMap), {"project": "prj_1"}),
     "ota": ((HyzmatOta, AsyncHyzmatOta), {"app": "demo"}),
     "track": ((HyzmatTrack, AsyncHyzmatTrack), {}),
+    "pos": ((HyzmatPos, AsyncHyzmatPos), {}),
 }
 
-BASES = {"sms": "/api/v1", "map": "", "ota": "/api", "track": ""}
+BASES = {"sms": "/api/v1", "map": "", "ota": "/api", "track": "", "pos": "/api/v1"}
 # These give back the list itself, without its `data` wrapper.
-UNWRAPPED = {("track", "monitors.list"), ("track", "monitors.incidents")}
+UNWRAPPED = {("track", "monitors.list"), ("track", "monitors.incidents"), ("pos", "shops.list")}
 
 SPECS = {service: load_spec(service) for service in CALLS}
 
@@ -286,6 +373,8 @@ async def test_method_matches_the_spec(mode: str, service: str, call: Any) -> No
 
     unwrapped = (service, dotted) in UNWRAPPED
     expected = example["data"] if unwrapped else example
+    if dotted.endswith(".photo"):
+        expected = b""
     assert await result(function(*args, **kwargs)) == expected
 
     (request,) = server.requests

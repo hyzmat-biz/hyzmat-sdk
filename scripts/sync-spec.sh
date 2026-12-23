@@ -13,5 +13,6 @@ done <<'LIST'
 sms sms.hyzmat.biz
 map map.hyzmat.biz
 ota ota.hyzmat.biz
+pos pos.hyzmat.biz
 track hyzmat-track
 LIST

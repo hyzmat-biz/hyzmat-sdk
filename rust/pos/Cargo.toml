@@ -1,0 +1,23 @@
+[package]
+name = "hyzmat-pos"
+description = "Official Hyzmat POS SDK: products, stock, sales and online orders of shops on https://pos.hyzmat.biz"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://docs.hyzmat.biz/pos"
+readme = "README.md"
+keywords = ["hyzmat", "pos", "sdk", "turkmenistan", "point-of-sale"]
+categories = ["api-bindings", "asynchronous", "web-programming::http-client"]
+# Tests stay in the repository: they read ../../spec, which a published crate does not have.
+include = ["src/**", "examples/**", "README.md", "LICENSE", "Cargo.toml"]
+
+[dependencies]
+hyzmat-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+hyzmat-test-support.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

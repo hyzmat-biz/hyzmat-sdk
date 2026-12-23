@@ -1,0 +1,50 @@
+{
+    "name": "@hyzmat/pos",
+    "version": "1.0.0",
+    "description": "Read and change the shops that run on Hyzmat POS: products, stock, sales and online orders. Typed client for servers, no dependencies.",
+    "keywords": [
+        "pos",
+        "point-of-sale",
+        "online-orders",
+        "turkmenistan",
+        "webhook",
+        "hyzmat"
+    ],
+    "homepage": "https://docs.hyzmat.biz/pos",
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/hyzmat-biz/hyzmat-sdk.git",
+        "directory": "js/pos"
+    },
+    "type": "module",
+    "sideEffects": false,
+    "files": [
+        "dist"
+    ],
+    "main": "./dist/index.cjs",
+    "module": "./dist/index.mjs",
+    "types": "./dist/index.d.cts",
+    "exports": {
+        ".": {
+            "import": {
+                "types": "./dist/index.d.mts",
+                "default": "./dist/index.mjs"
+            },
+            "require": {
+                "types": "./dist/index.d.cts",
+                "default": "./dist/index.cjs"
+            }
+        },
+        "./package.json": "./package.json"
+    },
+    "engines": {
+        "node": ">=20.3"
+    },
+    "publishConfig": {
+        "access": "public"
+    },
+    "scripts": {
+        "build": "tsdown && publint --strict && attw --pack ."
+    }
+}

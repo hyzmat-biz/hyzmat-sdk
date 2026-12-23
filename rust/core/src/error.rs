@@ -6,6 +6,7 @@ pub struct HyzmatError {
     status: u16,
     code: String,
     message: String,
+    body: Option<Box<serde_json::Value>>,
     source: Option<Box<dyn std::error::Error + Send + Sync + 'static>>,
 }
 
@@ -16,14 +17,27 @@ impl HyzmatError {
             status,
             code: code.into(),
             message: message.into(),
+            body: None,
             source: None,
         }
+    }
+
+    /// Adds the whole JSON of an error answer.
+    pub fn with_body(mut self, body: serde_json::Value) -> Self {
+        self.body = Some(Box::new(body));
+        self
     }
 
     /// Adds the error that caused this one.
     pub fn with_source(mut self, source: impl std::error::Error + Send + Sync + 'static) -> Self {
         self.source = Some(Box::new(source));
         self
+    }
+
+    /// The whole JSON of an error answer, for fields that only some errors have.
+    /// `None` when there was none.
+    pub fn body(&self) -> Option<&serde_json::Value> {
+        self.body.as_deref()
     }
 
     /// The HTTP status, 0 when no answer came.

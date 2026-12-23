@@ -11,6 +11,7 @@ members = [
     "hyzmat-core",
     "hyzmat-map",
     "hyzmat-ota",
+    "hyzmat-pos",
     "hyzmat-sms",
     "hyzmat-track",
 ]
@@ -20,6 +21,7 @@ dev = [
     { name = "hyzmat-core", editable = "core" },
     { name = "hyzmat-map", editable = "map" },
     { name = "hyzmat-ota", editable = "ota" },
+    { name = "hyzmat-pos", editable = "pos" },
     { name = "hyzmat-sms", editable = "sms" },
     { name = "hyzmat-track", editable = "track" },
     { name = "mypy", specifier = ">=2.5" },
@@ -208,6 +210,23 @@ requires-dist = [
 name = "hyzmat-ota"
 version = "1.0.0"
 source = { editable = "ota" }
+dependencies = [
+    { name = "httpx" },
+    { name = "hyzmat-core" },
+    { name = "typing-extensions" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx", specifier = ">=0.27,<1" },
+    { name = "hyzmat-core", editable = "core" },
+    { name = "typing-extensions", specifier = ">=4.7" },
+]
+
+[[package]]
+name = "hyzmat-pos"
+version = "1.0.0"
+source = { editable = "pos" }
 dependencies = [
     { name = "httpx" },
     { name = "hyzmat-core" },

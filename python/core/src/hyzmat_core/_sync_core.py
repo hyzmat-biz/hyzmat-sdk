@@ -37,8 +37,12 @@ class Core:
         content: bytes | None = None,
         headers: Mapping[str, str] | None = None,
         read: Read = "json",
+        timeout: float | None = None,
     ) -> Any:
-        """One request. A safe one is tried again after network errors and 408, 429, 5xx."""
+        """One request. A safe one is tried again after network errors and 408, 429, 5xx.
+
+        `timeout` is another time limit for this request, in seconds.
+        """
         request = self.settings.prepare(
             method, path, query=query, body=body, content=content, headers=headers
         )
@@ -51,7 +55,7 @@ class Core:
                     request.url,
                     headers=request.headers,
                     content=request.content,
-                    timeout=self.settings.timeout,
+                    timeout=self.settings.timeout if timeout is None else timeout,
                     follow_redirects=True,
                 )
             except httpx.RequestError as cause:

@@ -17,7 +17,7 @@ from ._errors import HyzmatError
 RETRY_STATUS: Final = frozenset({408, 429, 500, 502, 503, 504})
 MAX_RETRY_AFTER: Final = 60.0
 
-Read = Literal["json", "text"]
+Read = Literal["json", "text", "bytes"]
 
 
 class Unset(enum.Enum):
@@ -138,6 +138,8 @@ def retry_delay(attempt: int, response: httpx.Response | None = None) -> float:
 def read_answer(response: httpx.Response, read: Read) -> Any:
     if read == "text":
         return response.text
+    if read == "bytes":
+        return response.content
     if not response.content:
         return None
     try:
@@ -154,13 +156,15 @@ def to_error(response: httpx.Response) -> HyzmatError:
     except ValueError:
         body = None  # Not JSON: a proxy or an old server answered.
     if not isinstance(body, dict):
-        body = {}
+        body = None
+    fields = body or {}
     # Track puts its text in `message` and repeats the code in `error`.
-    message, code = body.get("message", body.get("error")), body.get("code")
+    message, code = fields.get("message", fields.get("error")), fields.get("code")
     return HyzmatError(
         response.status_code,
         code if isinstance(code, str) else f"http_{response.status_code}",
         message if isinstance(message, str) else f"The server answered {response.status_code}.",
+        body,
     )
 
 
