@@ -59,6 +59,15 @@ describe('Core', () => {
         expect(() => new Core(CONFIG)).not.toThrow();
     });
 
+    it('refuses a key that cannot be sent, without showing it', () => {
+        for (const apiKey of ['two\nlines', 'ключ']) {
+            const build = () => new Core(CONFIG, { apiKey });
+            expect(build).toThrow(expect.objectContaining({ status: 0, code: 'invalid_key' }));
+            expect(build).not.toThrow(apiKey);
+        }
+        expect(() => new Core(CONFIG, { apiKey: 'from-a-file\n' })).not.toThrow();
+    });
+
     it('turns an error answer into a HyzmatError', async () => {
         const { core } = await serve(json(404, { error: 'No such thing', code: 'not_found' }));
         const error = await failure(core().call('GET', '/x'));

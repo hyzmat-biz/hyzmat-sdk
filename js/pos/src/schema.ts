@@ -448,7 +448,7 @@ export interface paths {
         get: operations["getProductPhoto"];
         /**
          * Set the photo of a product
-         * @description The body is the picture: JPEG or PNG, up to 2 MB and 16 megapixels, or 8 for a progressive JPEG. It is made at most 1024 pixels wide and high, so `photo_sha256` is not the hash of what you sent. Turn it upright first. A company may send 60 a minute and 5000 a day. Needs `products:write`.
+         * @description The body is the picture: JPEG or PNG, up to 2 MB and 16 megapixels, or 8 for a progressive JPEG or a PNG of 16 bits a color. It is made at most 1024 pixels wide and high, so `photo_sha256` is not the hash of what you sent. Turn it upright first. A company may send 60 a minute and 1000 a day. Needs `products:write`.
          */
         put: operations["setProductPhoto"];
         post?: never;

@@ -82,6 +82,8 @@ class Settings:
         key = (key or os.environ.get(env) or "").strip()
         if not key:
             raise HyzmatError(0, "missing_key", f"No API key: pass key=... or set {env}.")
+        if not (key.isascii() and key.isprintable()):
+            raise HyzmatError(0, "invalid_key", "The API key has characters that cannot be sent.")
         self._key = key
         self.base_url = base_url.rstrip("/")
         self.agent = f"hyzmat-{service}-python/{version}"

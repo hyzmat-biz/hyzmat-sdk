@@ -33,6 +33,11 @@ async def test_key_from_environment(mode: str, monkeypatch: pytest.MonkeyPatch) 
     with pytest.raises(HyzmatError, match="HYZMAT_SMS_KEY") as error:
         cls()
     assert (error.value.status, error.value.code) == (0, "missing_key")
+    for bad in ("two\nlines", "ключ"):
+        with pytest.raises(HyzmatError) as error:
+            cls(bad)
+        assert (error.value.status, error.value.code) == (0, "invalid_key")
+        assert bad not in str(error.value)
     monkeypatch.setenv("HYZMAT_SMS_KEY", "from-env\n")
     server = Server()
     await result(cls(http_client=http_client(mode, server)).queue())

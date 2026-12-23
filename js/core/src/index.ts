@@ -79,9 +79,12 @@ export class Core {
     readonly #fetch: typeof globalThis.fetch;
 
     constructor(config: CoreConfig, options: ClientOptions = {}) {
-        this.#key = options.apiKey ?? env(config.env);
+        this.#key = (options.apiKey ?? env(config.env))?.trim();
         if (!this.#key && config.keyRequired !== false) {
             throw new HyzmatError(0, 'missing_key', `No API key: pass { apiKey } or set ${config.env}.`);
+        }
+        if (this.#key && !/^[\x20-\x7e]+$/.test(this.#key)) {
+            throw new HyzmatError(0, 'invalid_key', 'The API key has characters that cannot be sent.');
         }
         this.baseUrl = (options.baseUrl ?? config.baseUrl).replace(/\/+$/, '');
         this.#agent = `hyzmat-${config.service}-js/${config.version}`;
