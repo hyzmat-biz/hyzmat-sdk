@@ -1,6 +1,6 @@
 [project]
 name = "hyzmat-core"
-version = "1.0.0"
+version = "1.1.0"
 description = "The HTTP core shared by the Hyzmat SDKs for Python. Installed with them; not used on its own."
 readme = "README.md"
 requires-python = ">=3.10"

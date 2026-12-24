@@ -10,7 +10,7 @@ license = "MIT"
 repository = "https://github.com/hyzmat-biz/hyzmat-sdk"
 
 [workspace.dependencies]
-hyzmat-core = { path = "core", version = "1.0.0" }
+hyzmat-core = { path = "core", version = "1.1.0" }
 # Only for tests. No version, so `cargo publish` leaves it out.
 hyzmat-test-support = { path = "test-support" }
 hmac = "0.13"
